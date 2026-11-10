@@ -1,0 +1,4722 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ZUma Bank API",
+    "version": "0.1.0",
+    "description": "Рабочий контракт для согласования по ТЗ. Все примеры синтетические. Суммы в целых тиынах, время в UTC. Для изменяющих запросов с сессионной cookie проверяется Origin. Строки ошибок локализует интерфейс по error.code."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Accounts"
+    },
+    {
+      "name": "Transfers"
+    },
+    {
+      "name": "Recipients"
+    },
+    {
+      "name": "Admin"
+    },
+    {
+      "name": "Technical"
+    },
+    {
+      "name": "Syllabus"
+    }
+  ],
+  "paths": {
+    "/auth/register/start": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "startRegistration",
+        "summary": "Проверить данные и выдать учебный код",
+        "description": "Проверить Turnstile на сервере. Выдать случайный код на 5 минут, без отправки SMS. Ответ не кешируется.",
+        "x-owner": 2,
+        "x-roles": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              },
+              "example": {
+                "firstName": "Алия",
+                "lastName": "Демо",
+                "username": "aliya_demo",
+                "phone": "+77010000001",
+                "password": "demo-only-password",
+                "turnstileToken": "demo-token"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoChallenge"
+                },
+                "example": {
+                  "challengeId": "00000000-0000-4000-8000-000000000005",
+                  "demoCode": "039204",
+                  "expiresAt": "2026-11-10T10:05:00Z"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDENTIFIER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "IDENTIFIER_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "IDENTIFIER_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, TURNSTILE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "TURNSTILE_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "TURNSTILE_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "TURNSTILE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TURNSTILE_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "TURNSTILE_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register/verify": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "verifyRegistration",
+        "summary": "Создать клиента и открыть сессию",
+        "description": "Код одноразовый и связан с регистрацией. Счёт создаётся отдельным запросом.",
+        "x-owner": 2,
+        "x-roles": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyCodeInput"
+              },
+              "example": {
+                "challengeId": "00000000-0000-4000-8000-000000000005",
+                "code": "039204"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "firstName": "Алия",
+                  "lastName": "Демо",
+                  "username": "aliya_demo",
+                  "phone": "+77010000001",
+                  "role": "client"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Установка или удаление cookie zuma_session. Для сессии HttpOnly, SameSite=Lax и Secure при HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDENTIFIER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "IDENTIFIER_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "IDENTIFIER_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, INVALID_CODE, CODE_EXPIRED, CODE_USED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_CODE": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_CODE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "CODE_EXPIRED": {
+                    "value": {
+                      "error": {
+                        "code": "CODE_EXPIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "CODE_USED": {
+                    "value": {
+                      "error": {
+                        "code": "CODE_USED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "login",
+        "summary": "Войти по логину или телефону",
+        "description": "",
+        "x-owner": 2,
+        "x-roles": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              },
+              "example": {
+                "identifier": "aliya_demo",
+                "password": "demo-only-password"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "firstName": "Алия",
+                  "lastName": "Демо",
+                  "username": "aliya_demo",
+                  "phone": "+77010000001",
+                  "role": "client"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Установка или удаление cookie zuma_session. Для сессии HttpOnly, SameSite=Lax и Secure при HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INVALID_CREDENTIALS": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_CREDENTIALS",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "USER_BLOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "USER_BLOCKED": {
+                    "value": {
+                      "error": {
+                        "code": "USER_BLOCKED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "logout",
+        "summary": "Завершить сессию",
+        "description": "",
+        "x-owner": 2,
+        "x-roles": [
+          "client",
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно, без тела",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Установка или удаление cookie zuma_session. Для сессии HttpOnly, SameSite=Lax и Secure при HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password-reset/start": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "startPasswordReset",
+        "summary": "Выдать учебный код восстановления",
+        "description": "Одинаковая форма ответа для известного и неизвестного номера. Для неизвестного номера запрос завершения всегда отклоняется. Учебный код в форме не доказывает владение номером. Использовать вымышленные аккаунты. Ответ не кешируется.",
+        "x-owner": 2,
+        "x-roles": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetStartInput"
+              },
+              "example": {
+                "phone": "+77010000001",
+                "turnstileToken": "demo-token"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoChallenge"
+                },
+                "example": {
+                  "challengeId": "00000000-0000-4000-8000-000000000005",
+                  "demoCode": "039204",
+                  "expiresAt": "2026-11-10T10:05:00Z"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, TURNSTILE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "TURNSTILE_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "TURNSTILE_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "TURNSTILE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TURNSTILE_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "TURNSTILE_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password-reset/finish": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "finishPasswordReset",
+        "summary": "Обновить пароль по одноразовому коду",
+        "description": "Код связан с восстановлением. При успехе отозвать старые сессии, затем пользователь входит заново.",
+        "x-owner": 2,
+        "x-roles": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetFinishInput"
+              },
+              "example": {
+                "challengeId": "00000000-0000-4000-8000-000000000005",
+                "code": "039204",
+                "newPassword": "different-demo-password"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Успешно, без тела"
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, INVALID_CODE, CODE_EXPIRED, CODE_USED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_CODE": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_CODE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "CODE_EXPIRED": {
+                    "value": {
+                      "error": {
+                        "code": "CODE_EXPIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "CODE_USED": {
+                    "value": {
+                      "error": {
+                        "code": "CODE_USED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "getMe",
+        "summary": "Получить свой профиль и роль",
+        "description": "",
+        "x-owner": 2,
+        "x-roles": [
+          "client",
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "firstName": "Алия",
+                  "lastName": "Демо",
+                  "username": "aliya_demo",
+                  "phone": "+77010000001",
+                  "role": "client"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "listAccounts",
+        "summary": "Получить свои счета",
+        "description": "",
+        "x-owner": 2,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000010",
+                      "accountNumber": "ZUMA-DEMO-000001",
+                      "currency": "KZT",
+                      "balanceMinor": 100000000,
+                      "isPrimary": true,
+                      "status": "active",
+                      "createdAt": "2026-11-10T10:00:00Z"
+                    }
+                  ],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "openAccount",
+        "summary": "Открыть счёт KZT",
+        "description": "Без тела запроса. Уникальные учебные реквизиты назначает сервер. Первое открытие даёт 100 000 000 тиынов и делает счёт основным, последующие дают ноль. Начисление выполняется один раз на клиента при любых повторах и конкуренции.",
+        "x-owner": 2,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000010",
+                  "accountNumber": "ZUMA-DEMO-000001",
+                  "currency": "KZT",
+                  "balanceMinor": 100000000,
+                  "isPrimary": true,
+                  "status": "active",
+                  "createdAt": "2026-11-10T10:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "IDEMPOTENCY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "IDEMPOTENCY_CONFLICT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{accountId}/primary": {
+      "put": {
+        "tags": [
+          "Accounts"
+        ],
+        "operationId": "setPrimaryAccount",
+        "summary": "Сделать свой счёт основным",
+        "description": "",
+        "x-owner": 2,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000010",
+                  "accountNumber": "ZUMA-DEMO-000001",
+                  "currency": "KZT",
+                  "balanceMinor": 100000000,
+                  "isPrimary": true,
+                  "status": "active",
+                  "createdAt": "2026-11-10T10:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ACCOUNT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACCOUNT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_BLOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACCOUNT_BLOCKED": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_BLOCKED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers/quote": {
+      "post": {
+        "tags": [
+          "Transfers"
+        ],
+        "operationId": "quoteTransfer",
+        "summary": "Рассчитать комиссию и итог списания",
+        "description": "Между своими счетами 0. Другому клиенту до 10 000 000 тиынов включительно 0, до 50 000 000 включительно 15 000 тиынов, выше 0,2% полной суммы. Получатель получает всю сумму. Расчёт не резервирует средства и не изменяет баланс.",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferDraft"
+              },
+              "example": {
+                "sourceAccountId": "00000000-0000-4000-8000-000000000010",
+                "target": {
+                  "type": "phone",
+                  "phone": "+77010000002"
+                },
+                "amountMinor": 20000000
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferQuote"
+                },
+                "example": {
+                  "currency": "KZT",
+                  "amountMinor": 20000000,
+                  "feeMinor": 15000,
+                  "totalDebitMinor": 20015000
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ACCOUNT_NOT_FOUND, RECIPIENT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACCOUNT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "RECIPIENT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECIPIENT_NO_PRIMARY_ACCOUNT, ACCOUNT_BLOCKED, INSUFFICIENT_FUNDS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_NO_PRIMARY_ACCOUNT": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NO_PRIMARY_ACCOUNT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "ACCOUNT_BLOCKED": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_BLOCKED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INSUFFICIENT_FUNDS": {
+                    "value": {
+                      "error": {
+                        "code": "INSUFFICIENT_FUNDS",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, SAME_ACCOUNT, SELF_PHONE_TRANSFER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "SAME_ACCOUNT": {
+                    "value": {
+                      "error": {
+                        "code": "SAME_ACCOUNT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "SELF_PHONE_TRANSFER": {
+                    "value": {
+                      "error": {
+                        "code": "SELF_PHONE_TRANSFER",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers": {
+      "post": {
+        "tags": [
+          "Transfers"
+        ],
+        "operationId": "createTransfer",
+        "summary": "Выполнить перевод с однократным списанием",
+        "description": "Между своими счетами 0. Другому клиенту до 10 000 000 тиынов включительно 0, до 50 000 000 включительно 15 000 тиынов, выше 0,2% полной суммы. Получатель получает всю сумму. Сервер атомарно разрешает актуальный основной счёт, проверяет остаток и выполняет операцию. Если пересчитанная комиссия отличается от expectedFeeMinor, вернуть 409 QUOTE_CHANGED без списания.",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransferInput"
+              },
+              "example": {
+                "sourceAccountId": "00000000-0000-4000-8000-000000000010",
+                "target": {
+                  "type": "phone",
+                  "phone": "+77010000002"
+                },
+                "amountMinor": 20000000,
+                "expectedFeeMinor": 15000
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000020",
+                  "currency": "KZT",
+                  "amountMinor": 20000000,
+                  "feeMinor": 15000,
+                  "totalDebitMinor": 20015000,
+                  "sourceAccountId": "00000000-0000-4000-8000-000000000010",
+                  "targetType": "phone",
+                  "status": "completed",
+                  "createdAt": "2026-11-10T10:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ACCOUNT_NOT_FOUND, RECIPIENT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACCOUNT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "RECIPIENT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECIPIENT_NO_PRIMARY_ACCOUNT, ACCOUNT_BLOCKED, INSUFFICIENT_FUNDS, QUOTE_CHANGED, IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_NO_PRIMARY_ACCOUNT": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NO_PRIMARY_ACCOUNT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "ACCOUNT_BLOCKED": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_BLOCKED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INSUFFICIENT_FUNDS": {
+                    "value": {
+                      "error": {
+                        "code": "INSUFFICIENT_FUNDS",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "QUOTE_CHANGED": {
+                    "value": {
+                      "error": {
+                        "code": "QUOTE_CHANGED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "IDEMPOTENCY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "IDEMPOTENCY_CONFLICT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, SAME_ACCOUNT, SELF_PHONE_TRANSFER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "SAME_ACCOUNT": {
+                    "value": {
+                      "error": {
+                        "code": "SAME_ACCOUNT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "SELF_PHONE_TRANSFER": {
+                    "value": {
+                      "error": {
+                        "code": "SELF_PHONE_TRANSFER",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "tags": [
+          "Transfers"
+        ],
+        "operationId": "listTransactions",
+        "summary": "Получить записи истории по своим счетам",
+        "description": "Поля amountMinor и feeMinor для debit показывают соответственно сумму и комиссию. Для credit комиссия равна нулю.",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LedgerEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000021",
+                      "operationId": "00000000-0000-4000-8000-000000000020",
+                      "accountId": "00000000-0000-4000-8000-000000000010",
+                      "kind": "transfer",
+                      "direction": "debit",
+                      "currency": "KZT",
+                      "amountMinor": 20000000,
+                      "feeMinor": 15000,
+                      "balanceAfterMinor": 79985000,
+                      "status": "completed",
+                      "createdAt": "2026-11-10T10:00:00Z"
+                    }
+                  ],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ACCOUNT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACCOUNT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "ACCOUNT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "operationId": "listRecipients",
+        "summary": "Получить сохранённых получателей",
+        "description": "",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Recipient"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000030",
+                      "label": "Получатель 1",
+                      "phone": "+77010000002"
+                    }
+                  ],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipients"
+        ],
+        "operationId": "createRecipient",
+        "summary": "Сохранить получателя",
+        "description": "",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientInput"
+              },
+              "example": {
+                "label": "Получатель 1",
+                "phone": "+77010000002"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipient"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000030",
+                  "label": "Получатель 1",
+                  "phone": "+77010000002"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECIPIENT_ALREADY_SAVED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_ALREADY_SAVED": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_ALREADY_SAVED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recipients/{recipientId}": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "operationId": "getRecipient",
+        "summary": "Получить своего сохранённого получателя",
+        "description": "",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipientId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipient"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000030",
+                  "label": "Получатель 1",
+                  "phone": "+77010000002"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RECIPIENT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipients"
+        ],
+        "operationId": "updateRecipient",
+        "summary": "Изменить получателя",
+        "description": "",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipientId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientInput"
+              },
+              "example": {
+                "label": "Новая подпись",
+                "phone": "+77010000002"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipient"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000030",
+                  "label": "Новая подпись",
+                  "phone": "+77010000002"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RECIPIENT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECIPIENT_ALREADY_SAVED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_ALREADY_SAVED": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_ALREADY_SAVED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recipients"
+        ],
+        "operationId": "deleteRecipient",
+        "summary": "Удалить получателя",
+        "description": "",
+        "x-owner": 3,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipientId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно, без тела"
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RECIPIENT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RECIPIENT_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "RECIPIENT_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/requests": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "createAdminRequest",
+        "summary": "Создать заявку на административное действие",
+        "description": "Инициатор берётся из сессии. Для изменения суммы или действия создать новую заявку, голоса к новой заявке не переходят.",
+        "x-owner": 4,
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAction"
+              },
+              "example": {
+                "type": "block_account",
+                "accountId": "00000000-0000-4000-8000-000000000010",
+                "reason": "Проверка учебной операции"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequest"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000040",
+                  "initiatorId": "00000000-0000-4000-8000-000000000002",
+                  "action": {
+                    "type": "block_account",
+                    "accountId": "00000000-0000-4000-8000-000000000010",
+                    "reason": "Проверка учебной операции"
+                  },
+                  "status": "pending",
+                  "decisions": [],
+                  "createdAt": "2026-11-10T10:00:00Z",
+                  "expiresAt": "2026-11-11T10:00:00Z",
+                  "executedAt": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TARGET_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TARGET_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "TARGET_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "IDEMPOTENCY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "IDEMPOTENCY_CONFLICT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "listAdminRequests",
+        "summary": "Получить административные заявки",
+        "description": "",
+        "x-owner": 4,
+        "x-roles": [
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AdminRequestStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminRequest"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000040",
+                      "initiatorId": "00000000-0000-4000-8000-000000000002",
+                      "action": {
+                        "type": "block_account",
+                        "accountId": "00000000-0000-4000-8000-000000000010",
+                        "reason": "Проверка учебной операции"
+                      },
+                      "status": "pending",
+                      "decisions": [],
+                      "createdAt": "2026-11-10T10:00:00Z",
+                      "expiresAt": "2026-11-11T10:00:00Z",
+                      "executedAt": null
+                    }
+                  ],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/requests/{requestId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "getAdminRequest",
+        "summary": "Получить заявку и решения",
+        "description": "",
+        "x-owner": 4,
+        "x-roles": [
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequest"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000040",
+                  "initiatorId": "00000000-0000-4000-8000-000000000002",
+                  "action": {
+                    "type": "block_account",
+                    "accountId": "00000000-0000-4000-8000-000000000010",
+                    "reason": "Проверка учебной операции"
+                  },
+                  "status": "pending",
+                  "decisions": [],
+                  "createdAt": "2026-11-10T10:00:00Z",
+                  "expiresAt": "2026-11-11T10:00:00Z",
+                  "executedAt": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "REQUEST_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "REQUEST_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/requests/{requestId}/decisions": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "decideAdminRequest",
+        "summary": "Одобрить или отклонить заявку",
+        "description": "Первый голос сохраняет pending. Второй голос, исполнение и запись журнала фиксируются в одной транзакции, ответ executed. При невозможности исполнения транзакция откатывается. Отказ с причиной завершает заявку как rejected. Через 24 часа без исполнения статус expired. ready — внутреннее состояние модуля одобрения.",
+        "x-owner": 4,
+        "x-roles": [
+          "admin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              },
+              "example": {
+                "type": "approve"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequest"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000040",
+                  "initiatorId": "00000000-0000-4000-8000-000000000002",
+                  "action": {
+                    "type": "block_account",
+                    "accountId": "00000000-0000-4000-8000-000000000010",
+                    "reason": "Проверка учебной операции"
+                  },
+                  "status": "pending",
+                  "decisions": [
+                    {
+                      "reviewerId": "00000000-0000-4000-8000-000000000003",
+                      "type": "approve",
+                      "decidedAt": "2026-11-10T10:00:00Z"
+                    }
+                  ],
+                  "createdAt": "2026-11-10T10:00:00Z",
+                  "expiresAt": "2026-11-11T10:00:00Z",
+                  "executedAt": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN, SELF_REVIEW",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "SELF_REVIEW": {
+                    "value": {
+                      "error": {
+                        "code": "SELF_REVIEW",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "REQUEST_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "REQUEST_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EXPIRED, NOT_PENDING, ALREADY_REVIEWED, ACTION_NOT_APPLICABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "EXPIRED": {
+                    "value": {
+                      "error": {
+                        "code": "EXPIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "NOT_PENDING": {
+                    "value": {
+                      "error": {
+                        "code": "NOT_PENDING",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "ALREADY_REVIEWED": {
+                    "value": {
+                      "error": {
+                        "code": "ALREADY_REVIEWED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "ACTION_NOT_APPLICABLE": {
+                    "value": {
+                      "error": {
+                        "code": "ACTION_NOT_APPLICABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, REASON_REQUIRED, INVALID_DECISION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "REASON_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "REASON_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_DECISION": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_DECISION",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/audit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "listAdminAudit",
+        "summary": "Получить общий журнал администраторов",
+        "description": "",
+        "x-owner": 4,
+        "x-roles": [
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminAuditEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000050",
+                      "actorId": "00000000-0000-4000-8000-000000000002",
+                      "action": "request.created",
+                      "targetId": "00000000-0000-4000-8000-000000000040",
+                      "createdAt": "2026-11-10T10:00:00Z"
+                    }
+                  ],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/technical/admins": {
+      "post": {
+        "tags": [
+          "Technical"
+        ],
+        "operationId": "createAdministrator",
+        "summary": "Создать учётную запись администратора",
+        "description": "Только Суперадмин. Записать в отдельный технический журнал. Первичная инициализация Суперадмина выполняется серверной командой.",
+        "x-owner": 4,
+        "x-roles": [
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminInput"
+              },
+              "example": {
+                "firstName": "Алия",
+                "lastName": "Демо",
+                "username": "demo_admin",
+                "phone": "+77010000001",
+                "password": "demo-only-password"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000002",
+                  "firstName": "Алия",
+                  "lastName": "Демо",
+                  "username": "demo_admin",
+                  "phone": "+77010000001",
+                  "role": "admin"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDENTIFIER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "IDENTIFIER_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "IDENTIFIER_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/technical/actions": {
+      "post": {
+        "tags": [
+          "Technical"
+        ],
+        "operationId": "executeTechnicalAction",
+        "summary": "Выполнить служебное вмешательство",
+        "description": "Обход голосования только для Суперадмина. Сохранять технический аудит и предметную запись операции в одной транзакции. Технический журнал читается через отдельный серверный инструмент разработчиков.",
+        "x-owner": 4,
+        "x-roles": [
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAction"
+              },
+              "example": {
+                "type": "block_account",
+                "accountId": "00000000-0000-4000-8000-000000000010",
+                "reason": "Проверка учебной операции"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "operationId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "executed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "operationId",
+                    "status"
+                  ]
+                },
+                "example": {
+                  "operationId": "00000000-0000-4000-8000-000000000060",
+                  "status": "executed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, INVALID_ORIGIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "INVALID_ORIGIN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_ORIGIN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TARGET_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TARGET_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "TARGET_NOT_FOUND",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACTION_NOT_APPLICABLE, IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "ACTION_NOT_APPLICABLE": {
+                    "value": {
+                      "error": {
+                        "code": "ACTION_NOT_APPLICABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  },
+                  "IDEMPOTENCY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "IDEMPOTENCY_CONFLICT",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rates": {
+      "get": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "getRates",
+        "summary": "Получить учебные справочные курсы к тенге",
+        "description": "Предлагаемый адаптер внешнего API для ЛЗ9. rateKzt — цена units единиц валюты в тенге. Пример ответа содержит условные данные.",
+        "x-owner": 4,
+        "x-roles": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "baseCurrency": {
+                      "type": "string",
+                      "enum": [
+                        "KZT"
+                      ]
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "rates": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExchangeRate"
+                      }
+                    }
+                  },
+                  "required": [
+                    "baseCurrency",
+                    "date",
+                    "source",
+                    "rates"
+                  ]
+                },
+                "example": {
+                  "baseCurrency": "KZT",
+                  "date": "2026-11-10",
+                  "source": "Учебный пример",
+                  "rates": [
+                    {
+                      "currency": "USD",
+                      "units": 1,
+                      "rateKzt": "500.00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RATES_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATES_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "RATES_UNAVAILABLE",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "pollNotifications",
+        "summary": "Получить уведомления через long polling",
+        "description": "Предложение для Comet. Без курсора вернуть последние доступные уведомления или пустой список с курсором текущей позиции. С курсором ждать до waitSeconds и вернуть новые события либо пустой список с тем же курсором.",
+        "x-owner": 4,
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "waitSeconds",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "transfer_received"
+                            ]
+                          },
+                          "operationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "operationId",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000070",
+                      "type": "transfer_received",
+                      "operationId": "00000000-0000-4000-8000-000000000020",
+                      "createdAt": "2026-11-10T10:00:00Z"
+                    }
+                  ],
+                  "nextCursor": "demo-next"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "SESSION_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_REQUIRED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "FORBIDDEN": {
+                    "value": {
+                      "error": {
+                        "code": "FORBIDDEN",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "VALIDATION_FAILED": {
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "RATE_LIMITED": {
+                    "value": {
+                      "error": {
+                        "code": "RATE_LIMITED",
+                        "requestId": "req-demo-01"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MoneyMinor": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Целые тиыны. 100 тиынов = 1 ₸."
+      },
+      "PositiveMoneyMinor": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "client",
+          "admin",
+          "superadmin"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "username",
+          "phone",
+          "role"
+        ]
+      },
+      "DemoChallenge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "demoCode": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "challengeId",
+          "demoCode",
+          "expiresAt"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "KZT"
+            ]
+          },
+          "balanceMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "blocked"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "accountNumber",
+          "currency",
+          "balanceMinor",
+          "isPrimary",
+          "status",
+          "createdAt"
+        ]
+      },
+      "TransferTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "own_account"
+                ]
+              },
+              "accountId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "accountId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "phone"
+                ]
+              },
+              "phone": {
+                "type": "string",
+                "pattern": "^\\+7[0-9]{10}$",
+                "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+                "example": "+77010000001"
+              }
+            },
+            "required": [
+              "type",
+              "phone"
+            ]
+          }
+        ]
+      },
+      "TransferDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TransferTarget"
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          }
+        },
+        "required": [
+          "sourceAccountId",
+          "target",
+          "amountMinor"
+        ]
+      },
+      "TransferQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "KZT"
+            ]
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "feeMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "totalDebitMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          }
+        },
+        "required": [
+          "currency",
+          "amountMinor",
+          "feeMinor",
+          "totalDebitMinor"
+        ]
+      },
+      "Transfer": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "KZT"
+            ]
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "feeMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "totalDebitMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "own_account"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "amountMinor",
+          "feeMinor",
+          "totalDebitMinor",
+          "sourceAccountId",
+          "targetType",
+          "status",
+          "createdAt"
+        ]
+      },
+      "LedgerEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "opening_credit",
+              "transfer",
+              "manual_credit",
+              "manual_debit"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "credit",
+              "debit"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "KZT"
+            ]
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "feeMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "balanceAfterMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "operationId",
+          "accountId",
+          "kind",
+          "direction",
+          "currency",
+          "amountMinor",
+          "feeMinor",
+          "balanceAfterMinor",
+          "status",
+          "createdAt"
+        ]
+      },
+      "RecipientInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          }
+        },
+        "required": [
+          "label",
+          "phone"
+        ]
+      },
+      "Recipient": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "phone"
+        ]
+      },
+      "AdminAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "block_account",
+                  "unblock_account"
+                ]
+              },
+              "accountId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "accountId",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "credit_account",
+                  "debit_account"
+                ]
+              },
+              "accountId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "amountMinor": {
+                "$ref": "#/components/schemas/PositiveMoneyMinor"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "accountId",
+              "amountMinor",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "block_client"
+                ]
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "userId",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "change_role"
+                ]
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "newRole": {
+                "type": "string",
+                "enum": [
+                  "client",
+                  "admin"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "userId",
+              "newRole",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "AdminRequestStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "executed",
+          "rejected",
+          "expired"
+        ]
+      },
+      "DecisionInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "approve"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reject"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "Decision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reviewerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reviewerId",
+          "type",
+          "decidedAt"
+        ]
+      },
+      "AdminRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "initiatorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "$ref": "#/components/schemas/AdminAction"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminRequestStatus"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "executedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "initiatorId",
+          "action",
+          "status",
+          "decisions",
+          "createdAt",
+          "expiresAt",
+          "executedAt"
+        ]
+      },
+      "AdminAuditEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "action",
+          "targetId",
+          "createdAt"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "requestId"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "RegisterInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "username",
+          "phone",
+          "password",
+          "turnstileToken"
+        ]
+      },
+      "VerifyCodeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": [
+          "challengeId",
+          "code"
+        ]
+      },
+      "LoginInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "identifier",
+          "password"
+        ]
+      },
+      "ResetStartInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "phone",
+          "turnstileToken"
+        ]
+      },
+      "ResetFinishInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "challengeId",
+          "code",
+          "newPassword"
+        ]
+      },
+      "CreateTransferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TransferTarget"
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "expectedFeeMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          }
+        },
+        "required": [
+          "sourceAccountId",
+          "target",
+          "amountMinor",
+          "expectedFeeMinor"
+        ]
+      },
+      "CreateAdminInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+7[0-9]{10}$",
+            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "example": "+77010000001"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "username",
+          "phone",
+          "password"
+        ]
+      },
+      "ExchangeRate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "rateKzt": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "currency",
+          "units",
+          "rateKzt"
+        ]
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Один UUID на попытку операции. Повтор того же ключа с тем же телом возвращает исходный успешный результат. Другие данные с тем же ключом дают 409."
+      },
+      "Limit": {
+        "in": "query",
+        "name": "limit",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      },
+      "Cursor": {
+        "in": "query",
+        "name": "cursor",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Непрозрачный курсор из nextCursor."
+      }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "zuma_session"
+      }
+    }
+  }
+}
