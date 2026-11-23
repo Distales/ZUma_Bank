@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Проверка форм · ZUma Bank</title>
+    <link rel="stylesheet" href="/learning/learning.css" />
+    <script type="module" src="/learning/validators.js"></script>
+  </head>
+  <body class="learning-page">
+    <header class="learning-header"><a href="/" class="learning-brand"><strong>ZU</strong>ma Bank</a><nav aria-label="Навигация"><a href="/">Главная</a><a href="/learning/goals.html">Модуль целей</a></nav></header>
+    <main id="main-content" class="learning-main">
+      <section class="learning-intro"><p class="learning-eyebrow">HTML5 · Regex · submit</p><h1>Проверка полей формы</h1><p>Небольшой учебный пример email, пароля и казахстанского номера телефона.</p></section>
+      <form class="validator-card" id="validator-form" novalidate>
+        <label class="learning-field">Email<input name="email" type="email" autocomplete="email" required /><small data-error-for="email"></small></label>
+        <label class="learning-field">Пароль<input name="password" type="password" autocomplete="new-password" required /><small data-error-for="password"></small></label>
+        <label class="learning-field">Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+77010000000" required /><small data-error-for="phone"></small></label>
+        <button class="learning-button" type="submit">Проверить данные <span aria-hidden="true">→</span></button>
+        <p class="validator-card__result" id="validator-result" role="status"></p>
+      </form>
+      <p class="learning-disclaimer">Правила пароля в этом задании учебные и не задают политику регистрации ZUma Bank. Серверная проверка нужна отдельно.</p>
+    </main>
+    <footer class="learning-footer">ZUma Bank · Учебный проект</footer>
+  </body>
+</html>

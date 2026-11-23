@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Учебный виджет целей · ZUma Bank</title>
+    <link rel="stylesheet" href="/learning/learning.css" />
+    <script type="module" src="/learning/goals.js"></script>
+  </head>
+  <body class="learning-page">
+    <header class="learning-header"><a href="/" class="learning-brand"><strong>ZU</strong>ma Bank</a><nav aria-label="Навигация"><a href="/">Главная</a><a href="/team.html">Команда</a></nav></header>
+    <main id="main-content" class="learning-main">
+      <section class="learning-intro"><p class="learning-eyebrow">Чистый JavaScript · DOM</p><h1>Маленькие шаги к большой цели</h1><p>Учебный виджет добавляет цели в DOM, отмечает выполнение и удаляет записи без Vue.</p></section>
+      <section class="goal-widget" aria-labelledby="goal-title">
+        <div class="goal-widget__heading"><div><p class="learning-eyebrow">Ваш список</p><h2 id="goal-title">Финансовые цели</h2></div><span class="goal-widget__count" id="goal-count" aria-live="polite">0</span></div>
+        <form class="goal-form" id="goal-form">
+          <label class="sr-only" for="goal-input">Название цели</label>
+          <input id="goal-input" name="goal" maxlength="80" placeholder="Например, накопить на поездку" required />
+          <button class="learning-button" type="submit">Добавить <span aria-hidden="true">+</span></button>
+        </form>
+        <ul class="goal-list" id="goal-list" aria-live="polite"></ul>
+        <p class="goal-widget__empty" id="goal-empty">Добавьте первую цель — список появится здесь.</p>
+      </section>
+      <p class="learning-disclaimer">Учебный виджет не сохраняет данные и не создаёт настоящие финансовые продукты.</p>
+    </main>
+    <footer class="learning-footer">ZUma Bank · Учебный проект</footer>
+  </body>
+</html>

@@ -1,0 +1,136 @@
+<template>
+  <section class="page-content">
+    <header class="page-heading page-heading--split"><div><p class="eyebrow">{{ t('nav.audit') }}</p><h1>{{ t('admin.title') }}</h1><p>{{ t('admin.subtitle') }}</p></div><button class="button button--primary" type="button" @click="showCreate = !showCreate">{{ showCreate ? t('common.cancel') : t('admin.create') }} <span aria-hidden="true">{{ showCreate ? '×' : '+' }}</span></button></header>
+    <InlineAlert :message="errorMessage" />
+    <InlineAlert v-if="notice" :message="notice" tone="success" />
+
+    <form v-if="showCreate" class="panel admin-form" @submit.prevent="createRequest">
+      <h2>{{ t('admin.create') }}</h2>
+      <label class="field"><span>{{ t('fields.action') }}</span><select v-model="form.type"><option value="block_account">{{ t('admin.blockAccount') }}</option><option value="unblock_account">{{ t('admin.unblockAccount') }}</option><option value="credit_account">{{ t('admin.credit') }}</option><option value="debit_account">{{ t('admin.debit') }}</option><option value="block_client">{{ t('admin.blockClient') }}</option><option value="change_role">{{ t('admin.changeRole') }}</option></select></label>
+      <label v-if="form.type.includes('account')" class="field"><span>{{ t('fields.account') }} · UUID</span><input v-model.trim="form.accountId" required /></label>
+      <label v-if="form.type === 'block_client' || form.type === 'change_role'" class="field"><span>{{ t('fields.targetId') }} · UUID</span><input v-model.trim="form.userId" required /></label>
+      <label v-if="form.type === 'change_role'" class="field"><span>{{ t('fields.newRole') }}</span><select v-model="form.newRole"><option value="client">{{ t('status.client') }}</option><option value="admin">{{ t('status.admin') }}</option></select></label>
+      <label v-if="form.type === 'credit_account' || form.type === 'debit_account'" class="field"><span>{{ t('fields.amount') }}</span><div class="money-input"><input v-model="form.amount" inputmode="decimal" placeholder="0,00" required /><span>₸</span></div></label>
+      <label class="field"><span>{{ t('fields.reason') }}</span><textarea v-model.trim="form.reason" rows="3" maxlength="500" required /></label>
+      <p class="section-note">{{ t('admin.approvalRule') }}</p>
+      <div class="form-actions"><button class="button button--quiet" type="button" @click="showCreate = false">{{ t('common.cancel') }}</button><button class="button button--primary" type="submit" :disabled="creating">{{ creating ? t('common.loading') : t('admin.create') }}</button></div>
+    </form>
+
+    <div class="admin-workspace">
+      <section class="panel request-list" aria-labelledby="requests-heading">
+        <div class="section-heading"><h2 id="requests-heading">{{ t('admin.queue') }}</h2><span class="count-badge">{{ requests.length }}</span></div>
+        <div v-if="loading" class="loading-panel">{{ t('common.loading') }}</div>
+        <p v-else-if="!requests.length" class="empty-copy">{{ t('admin.emptyText') }}</p>
+        <button v-for="request in requests" :key="request.id" class="request-list__item" :class="{ selected: selectedId === request.id }" type="button" @click="selectRequest(request.id)">
+          <span class="request-list__icon">{{ actionIcon(request.action.type) }}</span><span class="request-list__item-main"><strong>{{ actionLabel(request.action.type) }}</strong><small>{{ formatDate(request.createdAt, locale) }}</small></span><span class="pill" :class="`pill--${request.status}`">{{ t(`status.${request.status}`) }}</span>
+        </button>
+        <button v-if="cursor" class="text-link request-list__more" type="button" :disabled="loadingMore" @click="loadMore">{{ t('activity.loadMore') }} →</button>
+      </section>
+
+      <section v-if="selected" class="panel request-detail" aria-labelledby="request-title">
+        <div class="request-detail__top"><div><p class="eyebrow">{{ t('admin.requestDetail', { id: selected.id.slice(0, 8) }) }}</p><h2 id="request-title">{{ actionLabel(selected.action.type) }}</h2></div><span class="pill" :class="`pill--${selected.status}`">{{ t(`status.${selected.status}`) }}</span></div>
+        <dl class="detail-grid"><div><dt>{{ t('admin.initiator') }}</dt><dd>{{ selected.initiatorId === session.user?.id ? t('admin.you') : shortId(selected.initiatorId) }}</dd></div><div><dt>{{ t('admin.created') }}</dt><dd>{{ formatDate(selected.createdAt, locale) }}</dd></div><div><dt>{{ t('admin.expires') }}</dt><dd>{{ formatDate(selected.expiresAt, locale) }}</dd></div><div><dt>{{ t('admin.approvals') }}</dt><dd>{{ approvalsCount }} / 2</dd></div></dl>
+        <div class="request-action-summary"><strong>{{ t('admin.action') }}</strong><dl class="detail-grid"><div v-if="selected.action.accountId"><dt>{{ t('fields.account') }}</dt><dd>{{ shortId(selected.action.accountId) }}</dd></div><div v-if="selected.action.userId"><dt>{{ t('admin.client') }}</dt><dd>{{ shortId(selected.action.userId) }}</dd></div><div v-if="selected.action.amountMinor"><dt>{{ t('fields.amount') }}</dt><dd>{{ formatKzt(selected.action.amountMinor, locale) }}</dd></div><div v-if="selected.action.newRole"><dt>{{ t('fields.newRole') }}</dt><dd>{{ t(`status.${selected.action.newRole}`) }}</dd></div><div class="detail-grid__wide"><dt>{{ t('fields.reason') }}</dt><dd>{{ selected.action.reason }}</dd></div></dl></div>
+        <div class="decision-list"><strong>{{ t('admin.decisions') }}</strong><div v-if="selected.decisions.length" v-for="decision in selected.decisions" :key="`${decision.reviewerId}-${decision.decidedAt}`" class="decision-row"><span class="decision-row__state" :class="`decision-row__state--${decision.type}`">{{ decision.type === 'approve' ? '✓' : '×' }}</span><span>{{ decision.reviewerId === session.user?.id ? t('admin.you') : shortId(decision.reviewerId) }}</span><span>{{ t(`status.${decision.type}`) }}</span><small>{{ formatDate(decision.decidedAt, locale) }}</small><p v-if="decision.reason">{{ decision.reason }}</p></div><p v-else class="empty-copy">{{ t('admin.noDecisions') }}</p></div>
+        <div v-if="canDecide" class="decision-actions">
+          <button class="button button--primary" type="button" :disabled="deciding" @click="decide('approve')">{{ deciding ? t('common.loading') : t('admin.approve') }} ✓</button>
+          <form class="reject-form" @submit.prevent="decide('reject')"><input v-model.trim="rejectReason" :aria-label="t('admin.rejectReason')" :placeholder="t('admin.rejectReason')" maxlength="500" required /><button class="button button--danger" type="submit" :disabled="deciding || !rejectReason">{{ t('admin.reject') }}</button></form>
+        </div>
+        <p v-else-if="selected.status === 'pending' && selected.initiatorId === session.user?.id" class="section-note">{{ t('admin.selfApproval') }}</p>
+      </section>
+      <section v-else class="panel request-detail request-detail--empty"><span class="empty-state__symbol">◉</span><h2>{{ t('admin.selectRequest') }}</h2><p>{{ t('admin.selectRequestHint') }}</p></section>
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { apiRequest, collectionItems, nextCursor, apiErrorCode } from '../api.js';
+import { session } from '../state/session.js';
+import { useI18n } from '../i18n/index.js';
+import { formatKzt, formatDate, parseKztToMinor } from '../utils/format.js';
+import InlineAlert from '../components/InlineAlert.vue';
+
+const { t, locale } = useI18n();
+const requests = ref([]);
+const cursor = ref(null);
+const selected = ref(null);
+const selectedId = ref('');
+const loading = ref(true);
+const loadingMore = ref(false);
+const creating = ref(false);
+const deciding = ref(false);
+const showCreate = ref(false);
+const errorCode = ref('');
+const notice = ref('');
+const rejectReason = ref('');
+const form = ref({ type: 'block_account', accountId: '', userId: '', amount: '', reason: '', newRole: 'admin' });
+const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
+const approvalsCount = computed(() => selected.value?.decisions?.filter((item) => item.type === 'approve').length || 0);
+const hasDecided = computed(() => selected.value?.decisions?.some((item) => item.reviewerId === session.user?.id));
+const canDecide = computed(() => selected.value?.status === 'pending' && selected.value?.initiatorId !== session.user?.id && !hasDecided.value && session.user?.role === 'admin');
+
+onMounted(loadRequests);
+async function loadRequests(more = false) {
+  more ? loadingMore.value = true : loading.value = true;
+  errorCode.value = '';
+  try {
+    const query = new URLSearchParams({ limit: '25' });
+    if (more && cursor.value) query.set('cursor', cursor.value);
+    const payload = await apiRequest(`/admin/requests?${query}`);
+    const items = collectionItems(payload);
+    requests.value = more ? [...requests.value, ...items] : items;
+    cursor.value = nextCursor(payload);
+  } catch (error) { errorCode.value = apiErrorCode(error); }
+  finally { loading.value = false; loadingMore.value = false; }
+}
+async function selectRequest(id) {
+  selectedId.value = id;
+  errorCode.value = '';
+  try { selected.value = await apiRequest(`/admin/requests/${encodeURIComponent(id)}`); }
+  catch (error) { errorCode.value = apiErrorCode(error); }
+}
+function actionPayload() {
+  const action = { type: form.value.type, reason: form.value.reason.trim() };
+  if (form.value.type.includes('account')) action.accountId = form.value.accountId.trim();
+  if (form.value.type === 'credit_account' || form.value.type === 'debit_account') action.amountMinor = parseKztToMinor(form.value.amount);
+  if (form.value.type === 'block_client' || form.value.type === 'change_role') action.userId = form.value.userId.trim();
+  if (form.value.type === 'change_role') action.newRole = form.value.newRole;
+  return action;
+}
+async function createRequest() {
+  errorCode.value = '';
+  notice.value = '';
+  const action = actionPayload();
+  if ((action.type === 'credit_account' || action.type === 'debit_account') && !action.amountMinor) { errorCode.value = 'VALIDATION_FAILED'; return; }
+  creating.value = true;
+  try {
+    const request = await apiRequest('/admin/requests', { method: 'POST', body: action, idempotent: true });
+    requests.value = [request, ...requests.value];
+    selected.value = request;
+    selectedId.value = request.id;
+    showCreate.value = false;
+    form.value = { type: 'block_account', accountId: '', userId: '', amount: '', reason: '', newRole: 'admin' };
+    notice.value = t('admin.newRequest');
+  } catch (error) { errorCode.value = apiErrorCode(error); }
+  finally { creating.value = false; }
+}
+async function decide(type) {
+  if (!selected.value) return;
+  deciding.value = true;
+  errorCode.value = '';
+  try {
+    selected.value = await apiRequest(`/admin/requests/${encodeURIComponent(selected.value.id)}/decisions`, { method: 'POST', body: type === 'reject' ? { type, reason: rejectReason.value.trim() } : { type } });
+    requests.value = requests.value.map((item) => item.id === selected.value.id ? selected.value : item);
+    rejectReason.value = '';
+  } catch (error) { errorCode.value = apiErrorCode(error); await selectRequest(selectedId.value); }
+  finally { deciding.value = false; }
+}
+function actionLabel(type) {
+  const keys = { block_account: 'blockAccount', unblock_account: 'unblockAccount', credit_account: 'credit', debit_account: 'debit', block_client: 'blockClient', change_role: 'changeRole' };
+  return t(`admin.${keys[type] || 'action'}`);
+}
+function actionIcon(type) { return type.includes('account') ? '◉' : type === 'change_role' ? '♙' : '◇'; }
+function shortId(id = '') { return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id; }
+function loadMore() { return loadRequests(true); }
+</script>
