@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../server/app.mjs';
+
+const pool = {
+  async query(sql) {
+    if (sql.includes('auth_rate_limits')) return { rows: [{ attempts: 1 }] };
+    if (sql.includes('FROM sessions')) return { rowCount: 0, rows: [] };
+    throw new Error(`Unexpected SQL in test: ${sql}`);
+  },
+};
+
+async function withServer(fn, verifier = async () => false) {
+  const app = createApp({ pool, challengeSecret: 'x'.repeat(32), turnstileSecret: 'test-secret', allowedOrigins: ['http://localhost:5173'], secureCookies: false, turnstileVerifier: verifier });
+  const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  try { await fn(`http://127.0.0.1:${server.address().port}`); }
+  finally { await new Promise((resolve, reject) => server.close((e) => e ? reject(e) : resolve())); }
+}
+
+test('protected API and server-rendered page refuse missing session', async () => {
+  await withServer(async (base) => {
+    for (const path of ['/api/v1/me', '/api/v1/accounts', '/account-summary']) {
+      const r = await fetch(base + path);
+      assert.equal(r.status, 401);
+      assert.equal((await r.json()).error.code, 'SESSION_REQUIRED');
+    }
+  });
+});
+
+test('mutation rejects untrusted origin before validating body', async () => {
+  await withServer(async (base) => {
+    const r = await fetch(`${base}/api/v1/auth/login`, { method: 'POST', headers: { origin: 'https://attacker.test', 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error.code, 'INVALID_ORIGIN');
+  });
+});
+
+test('registration requires real server-side Turnstile success', async () => {
+  await withServer(async (base) => {
+    const body = { firstName: 'Test', lastName: 'Demo', username: 'test_demo', phone: '+77010000001', password: 'sample-password', turnstileToken: 'bad' };
+    const r = await fetch(`${base}/api/v1/auth/register/start`, { method: 'POST', headers: { origin: 'http://localhost:5173', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(r.status, 422);
+    assert.equal((await r.json()).error.code, 'TURNSTILE_FAILED');
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+  });
+});
+
+test('registration rejects invalid contract fields and oversized UTF-8 passwords', async () => {
+  await withServer(async (base) => {
+    const valid = { firstName: 'Test', lastName: 'Demo', username: 'test_demo', phone: '+77010000001', password: 'sample-password', turnstileToken: 'verified' };
+    const invalid = [
+      { username: 'ab' },
+      { password: '😀'.repeat(4) },
+      { password: '😀'.repeat(19) }, // 76 UTF-8 bytes despite only 19 code points
+      { phone: '+79991234567' },
+    ];
+    for (const change of invalid) {
+      const r = await fetch(`${base}/api/v1/auth/register/start`, { method: 'POST', headers: { origin: 'http://localhost:5173', 'content-type': 'application/json' }, body: JSON.stringify({ ...valid, ...change }) });
+      assert.equal(r.status, 422);
+      assert.equal((await r.json()).error.code, 'VALIDATION_FAILED');
+    }
+  }, async () => true);
+});

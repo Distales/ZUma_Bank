@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Учебная выписка — ZUma Bank</title></head>
+<body>
+  <header><h1>Учебная выписка</h1></header>
+  <main>
+    <p>Клиент: <%= user.firstName %> <%= user.lastName %></p>
+    <% if (accounts.length === 0) { %><p>Открытых счетов пока нет.</p><% } else { %>
+    <table><caption>Счета в тенге</caption><thead><tr><th>Номер</th><th>Баланс, тиын</th><th>Статус</th></tr></thead><tbody>
+      <% for (const account of accounts) { %><tr><td><%= account.accountNumber %></td><td><%= account.balanceMinor %></td><td><%= account.status %></td></tr><% } %>
+    </tbody></table><% } %>
+    <% if (nextCursor) { %><p><a href="/account-summary?cursor=<%= encodeURIComponent(nextCursor) %>">Следующие счета</a></p><% } %>
+    <% if (typeof nextCursor !== 'undefined' && nextCursor === null && accounts.length > 0) { %><p>Последняя страница счетов.</p><% } %>
+  </main>
+</body>
+</html>
