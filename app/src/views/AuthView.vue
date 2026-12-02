@@ -11,6 +11,7 @@
         <header class="entry-heading">
           <p v-if="mode !== 'login'" class="entry-step">{{ copy.step(step, mode === 'register' ? 3 : 2) }}</p>
           <h1 ref="heading" id="entry-title" tabindex="-1">{{ title }}</h1>
+          <p v-if="mode === 'register' && stage === 'form'" class="entry-intro">{{ t('auth.registerText') }}</p>
           <p v-if="mode === 'recover' && stage === 'form'" class="entry-intro">{{ t('auth.recoverText') }}</p>
         </header>
 

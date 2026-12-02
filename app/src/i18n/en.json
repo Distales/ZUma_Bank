@@ -76,7 +76,7 @@
     "loginTitle": "Welcome back",
     "loginText": "Sign in to see your accounts and activity.",
     "registerTitle": "Create an account",
-    "registerText": "Enter your details to receive a demo code.",
+    "registerText": "This is a practice bank. Use fictional details and a unique password.",
     "recoverTitle": "Recover access",
     "recoverText": "We’ll show a demo code for the registered phone number.",
     "verifyTitle": "Verify your phone",

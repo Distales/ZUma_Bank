@@ -1,6 +1,7 @@
 import express from 'express';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
@@ -20,12 +21,15 @@ const ajv = new Ajv({ strict: false });
 addFormats(ajv);
 const validators = Object.fromEntries(['RegisterInput', 'VerifyCodeInput', 'LoginInput', 'ResetStartInput', 'ResetFinishInput'].map((name) => [name, ajv.compile({ components: spec.components, $ref: `#/components/schemas/${name}` })]));
 
-export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileVerifier = verifyTurnstile }) {
+const defaultFrontendDir = fileURLToPath(new URL('../dist/', import.meta.url));
+
+export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, frontendDir = defaultFrontendDir }) {
   if (Buffer.byteLength(challengeSecret ?? '') < 32 || !turnstileSecret || !allowedOrigins?.length) throw new Error('Security configuration missing');
   const app = express();
   const auth = createAuthService({ pool, challengeSecret });
   const accounts = createAccountService(pool, { recordInitialGrant });
   app.disable('x-powered-by');
+  app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').status(200).json({ status: 'ok' }));
   app.set('view engine', 'ejs');
   app.set('views', fileURLToPath(new URL('./views', import.meta.url)));
   app.use('/ui', express.static(fileURLToPath(new URL('../public/ui/', import.meta.url))));
@@ -96,6 +100,19 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
       },
     });
   });
+  const entryPath = join(frontendDir, 'index.html');
+  if (existsSync(entryPath)) {
+    if (turnstileSiteKey && !/^[A-Za-z0-9_-]+$/.test(turnstileSiteKey)) throw new Error('Invalid Turnstile site key');
+    const publicConfig = `<meta name="zuma-turnstile-site-key" content="${turnstileSiteKey}">`;
+    const entryHtml = readFileSync(entryPath, 'utf8').replace('</head>', publicConfig + '</head>');
+    const sendEntry = (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(entryHtml);
+    app.get(['/', '/index.html'], sendEntry);
+    app.use(express.static(frontendDir, { index: false, redirect: false }));
+    app.get('/{*page}', (req, res, next) => {
+      if (!req.accepts('html') || req.path.includes('.') || /^\/(?:api|assets|learning|ui)(?:\/|$)/.test(req.path)) return next();
+      return sendEntry(req, res);
+    });
+  }
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     const isBodyError = err.type === 'entity.parse.failed' || err.type === 'entity.too.large';
