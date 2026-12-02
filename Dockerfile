@@ -1,12 +1,18 @@
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /workspace/app
+COPY app/package*.json ./
+RUN npm ci --include=dev
+COPY app/index.html app/vite.config.js ./
+COPY app/src ./src
+COPY app/public ./public
+RUN npm run build && npm prune --omit=dev
+
 FROM node:24-bookworm-slim
 WORKDIR /workspace
 COPY app/package*.json ./app/
-WORKDIR /workspace/app
-RUN npm ci --omit=dev
-WORKDIR /workspace
+COPY --from=frontend /workspace/app/dist ./app/dist
+COPY --from=frontend /workspace/app/node_modules ./app/node_modules
 COPY app/server ./app/server
-COPY app/public/ui ./app/public/ui
-COPY app/public/assets/fonts ./app/public/assets/fonts
 COPY app/tests ./app/tests
 COPY docs/openapi.json ./docs/openapi.json
 WORKDIR /workspace/app

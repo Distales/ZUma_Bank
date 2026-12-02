@@ -19,7 +19,7 @@ const emit = defineEmits(['update:modelValue']);
 const { t } = useI18n();
 const mountPoint = ref(null);
 const loadError = ref(false);
-const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+const siteKey = document.querySelector('meta[name="zuma-turnstile-site-key"]')?.content || import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 let widgetId = null;
 let version = 0;
 

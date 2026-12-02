@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApp } from '../server/app.mjs';
 
 const pool = {
@@ -10,12 +13,30 @@ const pool = {
   },
 };
 
-async function withServer(fn, verifier = async () => false) {
-  const app = createApp({ pool, challengeSecret: 'x'.repeat(32), turnstileSecret: 'test-secret', allowedOrigins: ['http://localhost:5173'], secureCookies: false, turnstileVerifier: verifier });
+async function withServer(fn, verifier = async () => false, options = {}) {
+  const app = createApp({ pool, challengeSecret: 'x'.repeat(32), turnstileSecret: 'test-secret', allowedOrigins: ['http://localhost:5173'], secureCookies: false, turnstileVerifier: verifier, ...options });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   try { await fn(`http://127.0.0.1:${server.address().port}`); }
   finally { await new Promise((resolve, reject) => server.close((e) => e ? reject(e) : resolve())); }
 }
+
+test('serves the compiled frontend, deep links and public site key on the API origin', async (t) => {
+  const frontendDir = await mkdtemp(join(tmpdir(), 'zuma-frontend-'));
+  t.after(() => rm(frontendDir, { recursive: true, force: true }));
+  await writeFile(join(frontendDir, 'index.html'), '<html><head></head><body>Vue</body></html>');
+  await writeFile(join(frontendDir, 'team.html'), '<h1>Team</h1>');
+  await withServer(async (base) => {
+    for (const path of ['/', '/index.html', '/register', '/admin/requests']) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /<meta name="zuma-turnstile-site-key" content="public-site-key">/);
+    }
+    assert.equal(await (await fetch(base + '/team.html')).text(), '<h1>Team</h1>');
+    assert.equal((await fetch(base + '/assets/missing.webp')).status, 404);
+    assert.equal((await fetch(base + '/api/missing')).status, 404);
+    assert.deepEqual(await (await fetch(base + '/healthz')).json(), { status: 'ok' });
+  }, undefined, { frontendDir, turnstileSiteKey: 'public-site-key' });
+});
 
 test('unavailable API modules and unknown routes return JSON errors', async () => {
   await withServer(async (base) => {

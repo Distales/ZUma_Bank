@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: zuma-bank
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: feature/person-2-backend
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: CHALLENGE_SECRET
+        generateValue: true
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false
