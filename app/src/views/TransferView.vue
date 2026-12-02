@@ -1,13 +1,16 @@
 <template>
   <section class="page-content page-content--narrow">
-    <header class="page-heading"><p class="eyebrow">KZT · ₸</p><h1>{{ t('transfer.title') }}</h1><p>{{ t('transfer.subtitle') }}</p></header>
+    <header class="page-heading"><h1>{{ t('transfer.title') }}</h1><p>{{ t('transfer.subtitle') }}</p></header>
     <InlineAlert :message="errorMessage" />
     <InlineAlert v-if="success" :message="t('transfer.success')" tone="success" />
 
-    <form class="panel transfer-panel" @submit.prevent="createTransfer">
+    <div v-if="loading" class="loading-panel" role="status">{{ t('common.loading') }}</div>
+    <CabinetFetchNotice v-else-if="loadError" :code="loadError" @retry="load" />
+    <section v-else-if="!accounts.length" class="empty-state"><PhWallet :size="34" aria-hidden="true" /><h2>{{ t(hasBlockedAccounts ? 'errors.ACCOUNT_BLOCKED' : 'transfer.noAccounts') }}</h2><RouterLink class="button button--primary" to="/dashboard">{{ t('dashboard.title') }} <PhArrowRight :size="17" aria-hidden="true" /></RouterLink></section>
+    <form v-else class="panel transfer-panel" @submit.prevent="createTransfer">
       <div class="segmented-control" role="group" :aria-label="t('transfer.chooseRecipient')">
-        <button type="button" :class="{ active: targetMode === 'phone' }" @click="changeTargetMode('phone')">{{ t('transfer.phoneTransfer') }}</button>
-        <button type="button" :class="{ active: targetMode === 'own_account' }" @click="changeTargetMode('own_account')">{{ t('transfer.ownTransfer') }}</button>
+        <button type="button" :aria-pressed="targetMode === 'phone'" :class="{ active: targetMode === 'phone' }" @click="changeTargetMode('phone')">{{ t('transfer.phoneTransfer') }}</button>
+        <button type="button" :aria-pressed="targetMode === 'own_account'" :class="{ active: targetMode === 'own_account' }" @click="changeTargetMode('own_account')">{{ t('transfer.ownTransfer') }}</button>
       </div>
       <label class="field"><span>{{ t('fields.account') }}</span>
         <select v-model="sourceAccountId" required><option value="" disabled>{{ t('transfer.noAccounts') }}</option><option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.accountNumber }} · {{ formatKzt(account.balanceMinor, locale) }}</option></select>
@@ -30,10 +33,10 @@
       <p v-if="quote && quoteKey !== currentDraftKey" class="field-error">{{ t('transfer.quoteRefresh') }}</p>
       <div class="transfer-panel__actions">
         <button class="button button--quiet" type="button" :disabled="quoting || !validDraft" @click="calculateQuote">{{ quoting ? t('common.loading') : t('transfer.quote') }}</button>
-        <button class="button button--primary" type="submit" :disabled="sending || !quote || quoteKey !== currentDraftKey">{{ sending ? t('common.loading') : t('transfer.confirm') }} <span aria-hidden="true">→</span></button>
+        <button class="button button--primary" type="submit" :disabled="sending || !quote || quoteKey !== currentDraftKey">{{ sending ? t('common.loading') : t('transfer.confirm') }} <PhArrowRight :size="17" aria-hidden="true" /></button>
       </div>
     </form>
-    <p class="security-note"><span aria-hidden="true">◇</span>{{ t('transfer.secureHint') }}</p>
+    <p v-if="!loading && !loadError && accounts.length" class="security-note"><PhShieldCheck :size="18" aria-hidden="true" />{{ t('transfer.secureHint') }}</p>
   </section>
 </template>
 
@@ -42,6 +45,9 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { apiRequest, collectionItems, apiErrorCode } from '../api.js';
 import { useI18n } from '../i18n/index.js';
 import { formatKzt, formatPhoneInput, parseKztToMinor } from '../utils/format.js';
+import { PhArrowRight, PhShieldCheck, PhWallet } from '@phosphor-icons/vue';
+import { loadClientAccounts } from '../utils/clientAccounts.js';
+import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 
 const { t, locale } = useI18n();
@@ -54,7 +60,10 @@ const recipientPhone = ref('');
 const amount = ref('');
 const quote = ref(null);
 const quoteKey = ref('');
-const currentDraftKey = ref('');
+const currentDraftKey = computed(() => JSON.stringify(draftPayload()));
+const loadError = ref('');
+const loading = ref(true);
+const hasBlockedAccounts = ref(false);
 const errorCode = ref('');
 const quoting = ref(false);
 const sending = ref(false);
@@ -67,20 +76,36 @@ const target = computed(() => targetMode.value === 'own_account'
   : { type: 'phone', phone: formatPhoneInput(recipientPhone.value) });
 const validDraft = computed(() => Boolean(sourceAccountId.value && amountMinor.value && (targetMode.value === 'own_account' ? targetAccountId.value : /^\+7\d{10}$/.test(target.value.phone))));
 
-watch([sourceAccountId, targetMode, targetAccountId, recipientPhone, amount], () => {
-  currentDraftKey.value = JSON.stringify(draftPayload());
-  success.value = false;
+watch(currentDraftKey, () => { success.value = false; }, { flush: 'sync' });
+watch(sourceAccountId, () => {
+  if (targetAccountId.value === sourceAccountId.value) targetAccountId.value = '';
 });
-onMounted(async () => {
+
+onMounted(load);
+async function load() {
+  loading.value = true;
+  loadError.value = '';
   try {
-    const [accountsPayload, recipientsPayload] = await Promise.all([apiRequest('/accounts'), apiRequest('/recipients')]);
-    accounts.value = collectionItems(accountsPayload);
-    recipients.value = collectionItems(recipientsPayload);
-    sourceAccountId.value = accounts.value.find((account) => account.isPrimary)?.id || accounts.value[0]?.id || '';
+    await refreshAccounts();
+    sourceAccountId.value = accounts.value.find(account => account.isPrimary)?.id || accounts.value[0]?.id || '';
   } catch (error) {
-    errorCode.value = apiErrorCode(error);
+    loadError.value = apiErrorCode(error);
+  } finally {
+    loading.value = false;
   }
-});
+  try {
+    recipients.value = collectionItems(await apiRequest('/recipients'));
+  } catch {
+    // The phone field also accepts a number without any saved contacts.
+    recipients.value = [];
+  }
+}
+
+async function refreshAccounts() {
+  const all = await loadClientAccounts();
+  hasBlockedAccounts.value = all.some(account => account.status === 'blocked');
+  accounts.value = all.filter(account => account.status === 'active');
+}
 
 function draftPayload() {
   return { sourceAccountId: sourceAccountId.value, target: target.value, amountMinor: amountMinor.value };
@@ -101,7 +126,6 @@ async function calculateQuote() {
     const draft = draftPayload();
     quote.value = await apiRequest('/transfers/quote', { method: 'POST', body: draft });
     quoteKey.value = JSON.stringify(draft);
-    currentDraftKey.value = quoteKey.value;
   } catch (error) {
     errorCode.value = apiErrorCode(error);
   } finally {
@@ -121,8 +145,7 @@ async function createTransfer() {
     amount.value = '';
     recipientPhone.value = '';
     success.value = true;
-    const refreshed = await apiRequest('/accounts');
-    accounts.value = collectionItems(refreshed);
+    await refreshAccounts();
   } catch (error) {
     errorCode.value = apiErrorCode(error);
     if (['FEE_CHANGED', 'INSUFFICIENT_FUNDS'].includes(errorCode.value)) quote.value = null;

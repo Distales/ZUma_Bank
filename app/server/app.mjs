@@ -12,6 +12,10 @@ import { createAccountController } from './controllers/account-controller.mjs';
 import { createApiRouter } from './routes/api.mjs';
 
 const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url)));
+const declaredRoutes = Object.entries(spec.paths).map(([path, operations]) => ({
+  pattern: new RegExp(`^${path.replace(/\{[^}]+\}/g, '[^/]+')}/?$`),
+  methods: new Set(Object.keys(operations)),
+}));
 const ajv = new Ajv({ strict: false });
 addFormats(ajv);
 const validators = Object.fromEntries(['RegisterInput', 'VerifyCodeInput', 'LoginInput', 'ResetStartInput', 'ResetFinishInput'].map((name) => [name, ajv.compile({ components: spec.components, $ref: `#/components/schemas/${name}` })]));
@@ -24,6 +28,8 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
   app.disable('x-powered-by');
   app.set('view engine', 'ejs');
   app.set('views', fileURLToPath(new URL('./views', import.meta.url)));
+  app.use('/ui', express.static(fileURLToPath(new URL('../public/ui/', import.meta.url))));
+  app.use('/assets/fonts', express.static(fileURLToPath(new URL('../public/assets/fonts/', import.meta.url))));
   app.use((req, res, next) => { req.requestId = randomUUID(); res.set('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '16kb' }));
   app.use((req, res, next) => {
@@ -80,6 +86,16 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
     });
   }
   app.get('/account-summary', session, clientOnly, accountController.summary);
+  app.use('/api/v1', (req, res) => {
+    const unavailable = declaredRoutes.some(({ pattern, methods }) =>
+      pattern.test(req.path) && methods.has(req.method.toLowerCase()));
+    res.status(unavailable ? 501 : 404).json({
+      error: {
+        code: unavailable ? 'FEATURE_UNAVAILABLE' : 'ENDPOINT_NOT_FOUND',
+        requestId: req.requestId,
+      },
+    });
+  });
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     const isBodyError = err.type === 'entity.parse.failed' || err.type === 'entity.too.large';

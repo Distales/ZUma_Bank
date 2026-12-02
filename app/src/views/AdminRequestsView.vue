@@ -1,6 +1,6 @@
 <template>
   <section class="page-content">
-    <header class="page-heading page-heading--split"><div><p class="eyebrow">{{ t('nav.audit') }}</p><h1>{{ t('admin.title') }}</h1><p>{{ t('admin.subtitle') }}</p></div><button class="button button--primary" type="button" @click="showCreate = !showCreate">{{ showCreate ? t('common.cancel') : t('admin.create') }} <span aria-hidden="true">{{ showCreate ? '×' : '+' }}</span></button></header>
+    <header class="page-heading page-heading--split"><div><h1>{{ t('admin.title') }}</h1><p>{{ t('admin.subtitle') }}</p></div><button class="button button--primary" type="button" v-if="!loadError" @click="showCreate = !showCreate">{{ showCreate ? t('common.cancel') : t('admin.create') }} <component :is="showCreate ? PhX : PhPlus" :size="17" aria-hidden="true" /></button></header>
     <InlineAlert :message="errorMessage" />
     <InlineAlert v-if="notice" :message="notice" tone="success" />
 
@@ -16,29 +16,30 @@
       <div class="form-actions"><button class="button button--quiet" type="button" @click="showCreate = false">{{ t('common.cancel') }}</button><button class="button button--primary" type="submit" :disabled="creating">{{ creating ? t('common.loading') : t('admin.create') }}</button></div>
     </form>
 
-    <div class="admin-workspace">
+    <CabinetFetchNotice v-if="loadError && !requests.length" :code="loadError" @retry="loadRequests()" />
+    <div v-else class="admin-workspace">
       <section class="panel request-list" aria-labelledby="requests-heading">
         <div class="section-heading"><h2 id="requests-heading">{{ t('admin.queue') }}</h2><span class="count-badge">{{ requests.length }}</span></div>
         <div v-if="loading" class="loading-panel">{{ t('common.loading') }}</div>
         <p v-else-if="!requests.length" class="empty-copy">{{ t('admin.emptyText') }}</p>
         <button v-for="request in requests" :key="request.id" class="request-list__item" :class="{ selected: selectedId === request.id }" type="button" @click="selectRequest(request.id)">
-          <span class="request-list__icon">{{ actionIcon(request.action.type) }}</span><span class="request-list__item-main"><strong>{{ actionLabel(request.action.type) }}</strong><small>{{ formatDate(request.createdAt, locale) }}</small></span><span class="pill" :class="`pill--${request.status}`">{{ t(`status.${request.status}`) }}</span>
+          <span class="request-list__icon"><component :is="actionIcon(request.action.type)" :size="18" aria-hidden="true" /></span><span class="request-list__item-main"><strong>{{ actionLabel(request.action.type) }}</strong><small>{{ formatDate(request.createdAt, locale) }}</small></span><span class="pill" :class="`pill--${request.status}`">{{ t(`status.${request.status}`) }}</span>
         </button>
-        <button v-if="cursor" class="text-link request-list__more" type="button" :disabled="loadingMore" @click="loadMore">{{ t('activity.loadMore') }} →</button>
+        <button v-if="cursor" class="text-link request-list__more" type="button" :disabled="loadingMore" @click="loadMore">{{ t('activity.loadMore') }} <PhArrowRight :size="16" aria-hidden="true" /></button>
       </section>
 
       <section v-if="selected" class="panel request-detail" aria-labelledby="request-title">
         <div class="request-detail__top"><div><p class="eyebrow">{{ t('admin.requestDetail', { id: selected.id.slice(0, 8) }) }}</p><h2 id="request-title">{{ actionLabel(selected.action.type) }}</h2></div><span class="pill" :class="`pill--${selected.status}`">{{ t(`status.${selected.status}`) }}</span></div>
         <dl class="detail-grid"><div><dt>{{ t('admin.initiator') }}</dt><dd>{{ selected.initiatorId === session.user?.id ? t('admin.you') : shortId(selected.initiatorId) }}</dd></div><div><dt>{{ t('admin.created') }}</dt><dd>{{ formatDate(selected.createdAt, locale) }}</dd></div><div><dt>{{ t('admin.expires') }}</dt><dd>{{ formatDate(selected.expiresAt, locale) }}</dd></div><div><dt>{{ t('admin.approvals') }}</dt><dd>{{ approvalsCount }} / 2</dd></div></dl>
         <div class="request-action-summary"><strong>{{ t('admin.action') }}</strong><dl class="detail-grid"><div v-if="selected.action.accountId"><dt>{{ t('fields.account') }}</dt><dd>{{ shortId(selected.action.accountId) }}</dd></div><div v-if="selected.action.userId"><dt>{{ t('admin.client') }}</dt><dd>{{ shortId(selected.action.userId) }}</dd></div><div v-if="selected.action.amountMinor"><dt>{{ t('fields.amount') }}</dt><dd>{{ formatKzt(selected.action.amountMinor, locale) }}</dd></div><div v-if="selected.action.newRole"><dt>{{ t('fields.newRole') }}</dt><dd>{{ t(`status.${selected.action.newRole}`) }}</dd></div><div class="detail-grid__wide"><dt>{{ t('fields.reason') }}</dt><dd>{{ selected.action.reason }}</dd></div></dl></div>
-        <div class="decision-list"><strong>{{ t('admin.decisions') }}</strong><div v-if="selected.decisions.length" v-for="decision in selected.decisions" :key="`${decision.reviewerId}-${decision.decidedAt}`" class="decision-row"><span class="decision-row__state" :class="`decision-row__state--${decision.type}`">{{ decision.type === 'approve' ? '✓' : '×' }}</span><span>{{ decision.reviewerId === session.user?.id ? t('admin.you') : shortId(decision.reviewerId) }}</span><span>{{ t(`status.${decision.type}`) }}</span><small>{{ formatDate(decision.decidedAt, locale) }}</small><p v-if="decision.reason">{{ decision.reason }}</p></div><p v-else class="empty-copy">{{ t('admin.noDecisions') }}</p></div>
+        <div class="decision-list"><strong>{{ t('admin.decisions') }}</strong><div v-if="selected.decisions.length" v-for="decision in selected.decisions" :key="`${decision.reviewerId}-${decision.decidedAt}`" class="decision-row"><span class="decision-row__state" :class="`decision-row__state--${decision.type}`"><component :is="decision.type === 'approve' ? PhCheck : PhX" :size="16" aria-hidden="true" /></span><span>{{ decision.reviewerId === session.user?.id ? t('admin.you') : shortId(decision.reviewerId) }}</span><span>{{ t(`status.${decision.type}`) }}</span><small>{{ formatDate(decision.decidedAt, locale) }}</small><p v-if="decision.reason">{{ decision.reason }}</p></div><p v-else class="empty-copy">{{ t('admin.noDecisions') }}</p></div>
         <div v-if="canDecide" class="decision-actions">
-          <button class="button button--primary" type="button" :disabled="deciding" @click="decide('approve')">{{ deciding ? t('common.loading') : t('admin.approve') }} ✓</button>
+          <button class="button button--primary" type="button" :disabled="deciding" @click="decide('approve')">{{ deciding ? t('common.loading') : t('admin.approve') }} <PhCheck :size="17" aria-hidden="true" /></button>
           <form class="reject-form" @submit.prevent="decide('reject')"><input v-model.trim="rejectReason" :aria-label="t('admin.rejectReason')" :placeholder="t('admin.rejectReason')" maxlength="500" required /><button class="button button--danger" type="submit" :disabled="deciding || !rejectReason">{{ t('admin.reject') }}</button></form>
         </div>
         <p v-else-if="selected.status === 'pending' && selected.initiatorId === session.user?.id" class="section-note">{{ t('admin.selfApproval') }}</p>
       </section>
-      <section v-else class="panel request-detail request-detail--empty"><span class="empty-state__symbol">◉</span><h2>{{ t('admin.selectRequest') }}</h2><p>{{ t('admin.selectRequestHint') }}</p></section>
+      <section v-else class="panel request-detail request-detail--empty"><PhListChecks :size="32" aria-hidden="true" /><h2>{{ t('admin.selectRequest') }}</h2><p>{{ t('admin.selectRequestHint') }}</p></section>
     </div>
   </section>
 </template>
@@ -49,6 +50,8 @@ import { apiRequest, collectionItems, nextCursor, apiErrorCode } from '../api.js
 import { session } from '../state/session.js';
 import { useI18n } from '../i18n/index.js';
 import { formatKzt, formatDate, parseKztToMinor } from '../utils/format.js';
+import { PhArrowRight, PhCheck, PhIdentificationCard, PhListChecks, PhPlus, PhUser, PhWallet, PhX } from '@phosphor-icons/vue';
+import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 
 const { t, locale } = useI18n();
@@ -62,6 +65,7 @@ const creating = ref(false);
 const deciding = ref(false);
 const showCreate = ref(false);
 const errorCode = ref('');
+const loadError = ref('');
 const notice = ref('');
 const rejectReason = ref('');
 const form = ref({ type: 'block_account', accountId: '', userId: '', amount: '', reason: '', newRole: 'admin' });
@@ -74,6 +78,7 @@ onMounted(loadRequests);
 async function loadRequests(more = false) {
   more ? loadingMore.value = true : loading.value = true;
   errorCode.value = '';
+  loadError.value = '';
   try {
     const query = new URLSearchParams({ limit: '25' });
     if (more && cursor.value) query.set('cursor', cursor.value);
@@ -81,7 +86,10 @@ async function loadRequests(more = false) {
     const items = collectionItems(payload);
     requests.value = more ? [...requests.value, ...items] : items;
     cursor.value = nextCursor(payload);
-  } catch (error) { errorCode.value = apiErrorCode(error); }
+  } catch (error) {
+    if (more) errorCode.value = apiErrorCode(error);
+    else loadError.value = apiErrorCode(error);
+  }
   finally { loading.value = false; loadingMore.value = false; }
 }
 async function selectRequest(id) {
@@ -130,7 +138,7 @@ function actionLabel(type) {
   const keys = { block_account: 'blockAccount', unblock_account: 'unblockAccount', credit_account: 'credit', debit_account: 'debit', block_client: 'blockClient', change_role: 'changeRole' };
   return t(`admin.${keys[type] || 'action'}`);
 }
-function actionIcon(type) { return type.includes('account') ? '◉' : type === 'change_role' ? '♙' : '◇'; }
+function actionIcon(type) { return type.includes('account') ? PhWallet : type === 'change_role' ? PhIdentificationCard : PhUser; }
 function shortId(id = '') { return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id; }
 function loadMore() { return loadRequests(true); }
 </script>

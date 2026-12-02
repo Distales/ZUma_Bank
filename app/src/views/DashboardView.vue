@@ -1,51 +1,70 @@
 <template>
-  <section class="page-content">
+  <section class="page-content dashboard">
     <header class="page-heading page-heading--split">
-      <div><p class="eyebrow">{{ t('dashboard.greeting', { name: firstName }) }}</p><h1>{{ t('dashboard.title') }}</h1><p>{{ t('dashboard.subtitle') }}</p></div>
-      <button class="button button--primary" type="button" :disabled="opening" @click="openAccount">{{ opening ? t('common.loading') : t('dashboard.openAccount') }} <span aria-hidden="true">+</span></button>
+      <div>
+        <p class="cabinet-greeting">{{ t('dashboard.greeting', { name: firstName }) }}</p>
+        <h1>{{ t('dashboard.title') }}</h1>
+      </div>
+      <button v-if="accounts.length" class="button button--primary" type="button" :disabled="opening || loading" @click="openAccount">
+        <PhPlus :size="18" aria-hidden="true" />{{ t(opening ? 'common.loading' : 'dashboard.openAccount') }}
+      </button>
     </header>
 
-    <InlineAlert :message="errorMessage" />
-    <InlineAlert v-if="notice" :message="notice" tone="success" />
-
-    <div v-if="loading" class="loading-panel">{{ t('common.loading') }}</div>
+    <InlineAlert :message="errorCode ? t('errors.' + errorCode) : ''" />
+    <InlineAlert :message="notice ? t('dashboard.openSuccess') : ''" tone="success" />
+    <div v-if="loading" class="loading-panel" role="status">{{ t('common.loading') }}</div>
+    <CabinetFetchNotice v-else-if="loadError" :code="loadError" @retry="loadAccounts" />
     <template v-else-if="accounts.length">
-      <article class="balance-card">
-        <div><small>{{ t('dashboard.total') }}</small><strong>{{ formatKzt(totalBalance, locale) }}</strong></div>
-        <div class="balance-card__badge"><span class="status-dot" /> {{ t('dashboard.accounts') }} · {{ accounts.length }}</div>
-        <span class="balance-card__watermark" aria-hidden="true">Z</span>
-      </article>
-      <section class="section-block" aria-labelledby="accounts-title">
-        <div class="section-heading"><div><p class="eyebrow">KZT · ₸</p><h2 id="accounts-title">{{ t('dashboard.accounts') }}</h2></div><RouterLink class="text-link" to="/activity">{{ t('dashboard.viewHistory') }} →</RouterLink></div>
-        <div class="account-grid">
-          <article v-for="account in accounts" :key="account.id" class="account-card" :class="{ 'account-card--primary': account.isPrimary }">
-            <div class="account-card__top"><span class="account-chip">Z</span><span v-if="account.isPrimary" class="pill pill--primary">{{ t('dashboard.primary') }}</span><span v-else class="pill" :class="account.status === 'blocked' ? 'pill--danger' : 'pill--quiet'">{{ t(`dashboard.${account.status}`) }}</span></div>
-            <small>{{ t('dashboard.accountNumber') }}</small>
-            <p class="account-card__number">{{ account.accountNumber }}</p>
-            <strong class="account-card__balance">{{ formatKzt(account.balanceMinor, locale) }}</strong>
-            <button v-if="!account.isPrimary && account.status !== 'blocked'" class="button button--quiet button--small" type="button" :disabled="primaryBusy === account.id" @click="setPrimary(account)">{{ primaryBusy === account.id ? t('common.loading') : t('dashboard.makePrimary') }}</button>
-          </article>
-          <button class="account-card account-card--new" type="button" :disabled="opening" @click="openAccount"><span>+</span><strong>{{ t('dashboard.openAccount') }}</strong></button>
+      <section class="balance-statement" aria-labelledby="balance-title">
+        <div class="balance-statement__inner">
+          <h2 id="balance-title">{{ t('dashboard.total') }}</h2>
+          <p class="balance-amount">{{ totalAmount }}<span> ₸</span></p>
+          <nav class="balance-actions">
+            <RouterLink to="/transfer"><PhPaperPlaneTilt :size="18" aria-hidden="true" />{{ t('dashboard.quickTransfer') }}</RouterLink>
+            <RouterLink to="/activity"><PhClockCounterClockwise :size="18" aria-hidden="true" />{{ t('dashboard.viewHistory') }}</RouterLink>
+          </nav>
         </div>
-        <p class="section-note">{{ t('dashboard.firstAccountHint') }}</p>
       </section>
-      <section class="quick-actions"><RouterLink class="quick-action" to="/transfer"><span>↗</span><strong>{{ t('dashboard.quickTransfer') }}</strong><i>→</i></RouterLink><RouterLink class="quick-action" to="/activity"><span>◷</span><strong>{{ t('dashboard.viewHistory') }}</strong><i>→</i></RouterLink></section>
+
+      <section class="ledger" aria-labelledby="accounts-title">
+        <div class="ledger-title"><h2 id="accounts-title">{{ t('dashboard.accounts') }}</h2><span>{{ accounts.length }}</span></div>
+        <article v-for="account in orderedAccounts" :key="account.id" class="ledger-entry">
+          <span class="ledger-entry__icon" aria-hidden="true"><PhWallet :size="24" /></span>
+          <div class="ledger-entry__details">
+            <h3>{{ t(account.isPrimary ? 'dashboard.primary' : 'dashboard.accountNumber') }}</h3>
+            <span class="ledger-entry__number" :aria-label="t('dashboard.accountNumber')">{{ account.accountNumber }}</span>
+          </div>
+          <div class="ledger-entry__money">
+            <strong>{{ formatKzt(account.balanceMinor, locale) }}</strong>
+            <span class="ledger-status" :class="{ 'ledger-status--blocked': account.status === 'blocked' }">{{ t('dashboard.' + account.status) }}</span>
+          </div>
+          <button v-if="!account.isPrimary && account.status === 'active'" class="text-link ledger-entry__primary" type="button" :disabled="Boolean(primaryBusy)" @click="setPrimary(account)">
+            {{ t(primaryBusy === account.id ? 'common.loading' : 'dashboard.makePrimary') }}
+          </button>
+        </article>
+        <a class="statement-link" href="/account-summary"><PhFileText :size="18" aria-hidden="true" />{{ t('dashboard.statement') }}</a>
+      </section>
     </template>
-    <section v-else class="empty-state">
-      <span class="empty-state__symbol" aria-hidden="true">◒</span>
-      <h2>{{ t('dashboard.emptyTitle') }}</h2><p>{{ t('dashboard.emptyText') }}</p>
-      <button class="button button--primary" type="button" :disabled="opening" @click="openAccount">{{ t('dashboard.openAccount') }} <span aria-hidden="true">+</span></button>
-      <small>{{ t('dashboard.firstAccountHint') }}</small>
+    <section v-else class="empty-state empty-state--account">
+      <PhWallet :size="40" aria-hidden="true" />
+      <h2>{{ t('dashboard.emptyTitle') }}</h2>
+      <p>{{ t('dashboard.emptyText') }} {{ t('dashboard.firstAccountHint') }}</p>
+      <button class="button button--primary" type="button" :disabled="opening" @click="openAccount">
+        {{ t(opening ? 'common.loading' : 'dashboard.openAccount') }}<PhPlus :size="18" aria-hidden="true" />
+      </button>
     </section>
   </section>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { apiRequest, collectionItems, apiErrorCode } from '../api.js';
+import { PhClockCounterClockwise, PhFileText, PhPaperPlaneTilt, PhPlus, PhWallet } from '@phosphor-icons/vue';
+import { apiRequest, apiErrorCode } from '../api.js';
 import { session } from '../state/session.js';
 import { useI18n } from '../i18n/index.js';
 import { formatKzt } from '../utils/format.js';
+import { loadClientAccounts } from '../utils/clientAccounts.js';
+import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 
 const { t, locale } = useI18n();
@@ -54,32 +73,37 @@ const loading = ref(true);
 const opening = ref(false);
 const primaryBusy = ref('');
 const errorCode = ref('');
-const notice = ref('');
-const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
+const loadError = ref('');
+const notice = ref(false);
 const firstName = computed(() => session.user?.firstName || session.user?.username || '');
-const totalBalance = computed(() => accounts.value.reduce((total, account) => total + Number(account.balanceMinor || 0), 0));
+const orderedAccounts = computed(() => [...accounts.value].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || b.createdAt.localeCompare(a.createdAt)));
+const totalAmount = computed(() => {
+  const minor = accounts.value.reduce((sum, account) => sum + account.balanceMinor, 0);
+  return formatKzt(minor, locale.value).replace(/ ₸$/, '');
+});
 
 onMounted(loadAccounts);
 
 async function loadAccounts() {
   loading.value = true;
-  errorCode.value = '';
+  loadError.value = '';
   try {
-    accounts.value = collectionItems(await apiRequest('/accounts'));
+    accounts.value = await loadClientAccounts();
   } catch (error) {
-    errorCode.value = apiErrorCode(error);
+    loadError.value = apiErrorCode(error);
   } finally {
     loading.value = false;
   }
 }
 
 async function openAccount() {
+  if (opening.value) return;
   opening.value = true;
   errorCode.value = '';
-  notice.value = '';
+  notice.value = false;
   try {
     await apiRequest('/accounts', { method: 'POST', idempotent: true });
-    notice.value = t('dashboard.openSuccess');
+    notice.value = true;
     await loadAccounts();
   } catch (error) {
     errorCode.value = apiErrorCode(error);
@@ -89,11 +113,12 @@ async function openAccount() {
 }
 
 async function setPrimary(account) {
+  if (primaryBusy.value) return;
   primaryBusy.value = account.id;
   errorCode.value = '';
   try {
     await apiRequest(`/accounts/${encodeURIComponent(account.id)}/primary`, { method: 'PUT' });
-    accounts.value = accounts.value.map((item) => ({ ...item, isPrimary: item.id === account.id }));
+    accounts.value = accounts.value.map(item => ({ ...item, isPrimary: item.id === account.id }));
   } catch (error) {
     errorCode.value = apiErrorCode(error);
   } finally {

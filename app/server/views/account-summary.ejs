@@ -1,16 +1,124 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Учебная выписка — ZUma Bank</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/assets/fonts/ui-font.css">
+  <title data-en="Practice account statement · ZUma Bank" data-kk="Оқу шоттарының үзінді көшірмесі · ZUma Bank">Учебная выписка · ZUma Bank</title>
+  <link rel="stylesheet" href="/ui/preferences.css">
+  <script src="/ui/preferences.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: light-dark(#eeede2, #1d2620);
+      --paper: light-dark(#faf9f1, #263129);
+      --ink: light-dark(#243326, #f5f3e8);
+      --muted: light-dark(#586451, #bbc2b3);
+      --accent: light-dark(#53653f, #c1cea3);
+      --line: light-dark(#c8ccbc, #49564b);
+      font-family: var(--font-ui, 'Segoe UI', sans-serif);
+    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.5; }
+    .sheet { width: min(59rem, calc(100% - 2.5rem)); margin: clamp(1.2rem, 6vw, 5rem) auto; padding: clamp(1.15rem, 5vw, 4.5rem); background: var(--paper); border: 1px solid var(--line); border-radius: .9rem; }
+    .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; align-items: center; padding-bottom: 1.15rem; border-bottom: 1px solid var(--line); }
+    .wordmark { color: var(--ink); font-size: clamp(1.45rem, 3vw, 1.8rem); letter-spacing: -.065em; line-height: 1; }
+    .wordmark strong { font-weight: 730; }
+    .wordmark em { font-style: normal; color: var(--accent); }
+    #print, .next { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; padding: .55rem 1rem; border: 1px solid var(--line); border-radius: .6rem; background: transparent; color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
+    #print:hover, .next:hover { color: var(--accent); border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .statement-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1rem; margin: clamp(2rem, 5vw, 4rem) 0 .75rem; }
+    h1 { flex: 1 1 18rem; margin: 0; font-weight: 430; font-size: clamp(2.05rem, 5.3vw, 4rem); letter-spacing: -.055em; line-height: 1.06; overflow-wrap: anywhere; }
+    .customer { margin: 0 0 clamp(2.2rem, 5vw, 4rem); color: var(--muted); overflow-wrap: anywhere; }
+    .customer strong { color: var(--ink); font-weight: 550; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+    caption { margin-bottom: .75rem; text-align: start; font-size: 1.3rem; font-weight: 540; letter-spacing: -.025em; }
+    th, td { padding: .85rem .65rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+    th { border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; font-weight: 600; }
+    th:first-child, td:first-child { width: 49%; padding-inline-start: 0; }
+    td:first-child { font-size: .83rem; line-height: 1.6; }
+    th:nth-child(2), td:nth-child(2) { width: 27%; text-align: end; }
+    th:last-child, td:last-child { padding-inline-end: 0; text-align: end; }
+    .empty, .ending { color: var(--muted); }
+    .ending, .pages { margin: 1.35rem 0 0; font-size: .85rem; }
+    @media (max-width: 500px) {
+      .sheet { width: calc(100% - 1rem); padding: 1rem; }
+      th, td { padding: .65rem .35rem; font-size: .85rem; }
+      th:first-child, td:first-child { width: 44%; }
+      td:first-child { font-size: .72rem; }
+    }
+    @page { margin: 16mm; }
+    @media print {
+      :root, :root[data-theme] { color-scheme: light; --canvas: white; --paper: white; --ink: #172318; --muted: #455045; --line: #a2a99d; }
+      .sheet { width: 100%; border: 0; margin: 0; padding: 0; }
+      .masthead { padding-bottom: .7rem; }
+      .statement-heading { margin-top: 1.3rem; }
+      h1 { font-size: 24pt; }
+      .customer { margin-bottom: 1.5rem; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+      #print, zuma-preferences, .pages { display: none; }
+    }
+  </style>
+</head>
 <body>
-  <header><h1>Учебная выписка</h1></header>
-  <main>
-    <p>Клиент: <%= user.firstName %> <%= user.lastName %></p>
-    <% if (accounts.length === 0) { %><p>Открытых счетов пока нет.</p><% } else { %>
-    <table><caption>Счета в тенге</caption><thead><tr><th>Номер</th><th>Баланс, тиын</th><th>Статус</th></tr></thead><tbody>
-      <% for (const account of accounts) { %><tr><td><%= account.accountNumber %></td><td><%= account.balanceMinor %></td><td><%= account.status %></td></tr><% } %>
-    </tbody></table><% } %>
-    <% if (nextCursor) { %><p><a href="/account-summary?cursor=<%= encodeURIComponent(nextCursor) %>">Следующие счета</a></p><% } %>
-    <% if (typeof nextCursor !== 'undefined' && nextCursor === null && accounts.length > 0) { %><p>Последняя страница счетов.</p><% } %>
-  </main>
+  <div class="sheet">
+    <header class="masthead">
+      <span class="wordmark"><strong>ZU<em>ma</em></strong> Bank</span>
+      <zuma-preferences></zuma-preferences>
+    </header>
+    <main>
+      <div class="statement-heading">
+        <h1 data-en="Practice account statement" data-kk="Оқу шоттарының үзінді көшірмесі">Учебная выписка</h1>
+        <button id="print" type="button" hidden data-en="Print" data-kk="Басып шығару">Распечатать</button>
+      </div>
+      <p class="customer"><span data-en="Account holder" data-kk="Шот иесі">Клиент</span> · <strong><%= user.firstName %> <%= user.lastName %></strong></p>
+      <% if (accounts.length === 0) { %>
+        <p class="empty" data-en="No accounts have been opened yet." data-kk="Әзірге ашылған шоттар жоқ.">Открытых счетов пока нет.</p>
+      <% } else { %>
+        <table>
+          <caption data-en="Accounts in tenge" data-kk="Теңгедегі шоттар">Счета в тенге</caption>
+          <thead><tr>
+            <th scope="col" data-en="Account number" data-kk="Шот нөмірі">Номер счёта</th>
+            <th scope="col" data-en="Balance, tiyn" data-kk="Қалдық, тиын">Баланс, тиын</th>
+            <th scope="col" data-en="Status" data-kk="Күйі">Статус</th>
+          </tr></thead>
+          <tbody>
+          <% for (const account of accounts) { %>
+            <tr>
+              <td><%= account.accountNumber %></td>
+              <td><%= account.balanceMinor %></td>
+              <td><% if (account.status === 'active') { %><span data-en="Active" data-kk="Белсенді">Активен</span><% } else if (account.status === 'blocked') { %><span data-en="Blocked" data-kk="Бұғатталған">Заблокирован</span><% } else { %><%= account.status %><% } %></td>
+            </tr>
+          <% } %>
+          </tbody>
+        </table>
+      <% } %>
+      <% if (nextCursor) { %>
+        <p class="pages"><a class="next" href="/account-summary?cursor=<%= encodeURIComponent(nextCursor) %>" data-en="Next accounts" data-kk="Келесі шоттар">Следующие счета</a></p>
+      <% } else if (accounts.length > 0) { %>
+        <p class="ending" data-en="Last page of accounts." data-kk="Шоттар тізімінің соңғы беті.">Последняя страница счетов.</p>
+      <% } %>
+    </main>
+  </div>
+  <script>
+    const labels = [...document.querySelectorAll('[data-en][data-kk]')];
+    const russian = labels.map(element => element.textContent);
+    function translateStatement() {
+      const language = document.documentElement.lang;
+      labels.forEach((element, index) => {
+        element.textContent = element.dataset[language] ?? russian[index];
+      });
+    }
+    document.addEventListener('zuma:preferences', translateStatement);
+    translateStatement();
+    const printButton = document.getElementById('print');
+    printButton.hidden = false;
+    printButton.addEventListener('click', () => window.print());
+  </script>
 </body>
 </html>

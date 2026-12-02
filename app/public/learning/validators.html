@@ -1,25 +1,54 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Проверка форм · ZUma Bank</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-copy="validatorsTitle">Проверка форм · ZUma Bank</title>
     <link rel="stylesheet" href="/learning/learning.css" />
+    <link rel="stylesheet" href="/ui/preferences.css" />
+    <script src="/ui/preferences.js"></script>
     <script type="module" src="/learning/validators.js"></script>
   </head>
-  <body class="learning-page">
-    <header class="learning-header"><a href="/" class="learning-brand"><strong>ZU</strong>ma Bank</a><nav aria-label="Навигация"><a href="/">Главная</a><a href="/learning/goals.html">Модуль целей</a></nav></header>
-    <main id="main-content" class="learning-main">
-      <section class="learning-intro"><p class="learning-eyebrow">HTML5 · Regex · submit</p><h1>Проверка полей формы</h1><p>Небольшой учебный пример email, пароля и казахстанского номера телефона.</p></section>
-      <form class="validator-card" id="validator-form" novalidate>
-        <label class="learning-field">Email<input name="email" type="email" autocomplete="email" required /><small data-error-for="email"></small></label>
-        <label class="learning-field">Пароль<input name="password" type="password" autocomplete="new-password" required /><small data-error-for="password"></small></label>
-        <label class="learning-field">Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+77010000000" required /><small data-error-for="phone"></small></label>
-        <button class="learning-button" type="submit">Проверить данные <span aria-hidden="true">→</span></button>
-        <p class="validator-card__result" id="validator-result" role="status"></p>
-      </form>
-      <p class="learning-disclaimer">Правила пароля в этом задании учебные и не задают политику регистрации ZUma Bank. Серверная проверка нужна отдельно.</p>
+  <body>
+    <a data-copy="skip" class="skip-link" href="#main-content">К содержимому</a>
+    <header class="lab-header">
+      <a class="lab-brand" href="/" data-label="home" aria-label="Главная"><strong>ZU<span>ma</span></strong> Bank</a>
+      <zuma-preferences></zuma-preferences>
+    </header>
+    <main class="lab-main" id="main-content">
+      <nav class="lab-nav" data-label="nav" aria-label="Учебные страницы">
+        <a data-copy="team" href="/team.html">Команда</a>
+        <a data-copy="goals" href="/learning/goals.html">Цели</a>
+        <a data-copy="validators" href="/learning/validators.html" aria-current="page">Проверка форм</a>
+      </nav>
+      <div class="lab-spread">
+        <header class="lab-intro">
+          <p class="lab-kicker">HTML5 / RegExp</p>
+          <h1 data-copy="validatorsHeading">Проверка формы.</h1>
+          <p data-copy="validatorsLead" class="lab-description">Попробуйте разные значения и посмотрите, какие поля проходят проверку. Введённые данные остаются в браузере.</p>
+        </header>
+        <form id="validator-form" class="validator-card lab-sheet" novalidate>
+          <div class="lab-field">
+            <label data-copy="email" for="lab-email">Электронная почта</label>
+            <input id="lab-email" name="email" type="email" placeholder="name@example.com" required aria-describedby="error-email" />
+            <small id="error-email" class="lab-error" data-error-for="email"></small>
+          </div>
+          <div class="lab-field">
+            <label data-copy="password" for="lab-password">Пример пароля</label>
+            <input id="lab-password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint error-password" />
+            <small data-copy="passwordHint" id="password-hint">От 8 символов, латинская буква и цифра.</small>
+            <small id="error-password" class="lab-error" data-error-for="password"></small>
+          </div>
+          <div class="lab-field">
+            <label data-copy="phone" for="lab-phone">Телефон</label>
+            <input id="lab-phone" name="phone" type="tel" placeholder="+77010000000" required aria-describedby="error-phone" />
+            <small id="error-phone" class="lab-error" data-error-for="phone"></small>
+          </div>
+          <button data-copy="check" type="submit" class="lab-button">Проверить</button>
+          <p class="validator-card__result" id="validator-result" role="status"></p>
+        </form>
+      </div>
     </main>
-    <footer class="learning-footer">ZUma Bank · Учебный проект</footer>
+    <footer class="lab-footer"><a href="/">ZUma Bank</a><span data-copy="project">Учебный проект</span></footer>
   </body>
 </html>

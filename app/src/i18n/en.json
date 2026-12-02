@@ -1,7 +1,7 @@
 {
   "brand": {
     "tagline": "Let’s start simple.",
-    "promise": "A little calm goes a long way.",
+    "promise": "By your side. Every day.",
     "school": "Learning project"
   },
   "common": {
@@ -52,7 +52,7 @@
     "signIn": "Sign in",
     "rateTitle": "Rates to tenge",
     "rateSource": "Learning reference data",
-    "featuresTitle": "What matters, close by",
+    "featuresTitle": "Explore the bank",
     "featureAccount": "Manage your accounts",
     "featureTransfer": "Make a transfer in a few steps",
     "featureHistory": "Keep track of every transaction",
@@ -62,7 +62,15 @@
     "validationDemo": "Form validation demo",
     "ratesLoading": "Loading rates…",
     "ratesUnavailable": "Rates are unavailable right now",
-    "ratesAsOf": "As of {date}"
+    "ratesAsOf": "As of {date}",
+    "location": "Kazakhstan",
+    "titleFirst": "Banking at",
+    "titleLast": "your pace.",
+    "intro": "Open a tenge account and manage your practice money in one place.",
+    "accountsDetail": "Open your first account to receive 1,000,000 practice tenge. You can open more accounts and choose your primary one.",
+    "transfers": "Transfers",
+    "transfersDetail": "Move money between your own accounts or use a phone number to pay another client. Review the fee before you confirm.",
+    "historyDetail": "Review incoming and outgoing transactions by date, amount and status."
   },
   "auth": {
     "loginTitle": "Welcome back",
@@ -109,6 +117,7 @@
     "action": "Action"
   },
   "dashboard": {
+    "statement": "Account statement",
     "greeting": "Hello, {name}",
     "title": "Your accounts",
     "subtitle": "All learning accounts and available balance.",
@@ -243,6 +252,8 @@
   "errors": {
     "SERVICE_UNAVAILABLE": "Could not connect to the server.",
     "INVALID_SERVER_RESPONSE": "The server returned an unexpected response.",
+    "FEATURE_UNAVAILABLE": "This feature is not connected to the server yet.",
+    "ENDPOINT_NOT_FOUND": "The requested API endpoint was not found.",
     "REQUEST_FAILED": "The request could not be completed.",
     "INVALID_CREDENTIALS": "Check your username or phone and password.",
     "USER_BLOCKED": "Access to this account is temporarily restricted.",
