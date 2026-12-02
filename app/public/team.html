@@ -1,27 +1,46 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Команда ZUma Bank</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-copy="teamTitle">Команда · ZUma Bank</title>
     <link rel="stylesheet" href="/learning/learning.css" />
+    <link rel="stylesheet" href="/ui/preferences.css" />
+    <script src="/ui/preferences.js"></script>
+    <script type="module" src="/learning/lab.js"></script>
   </head>
-  <body class="learning-page">
-    <header class="learning-header"><a href="/" class="learning-brand"><strong>ZU</strong>ma Bank</a><nav aria-label="Навигация"><a href="/">Главная</a><a href="/learning/goals.html">Модуль целей</a></nav></header>
-    <main id="main-content" class="learning-main">
-      <section class="learning-intro"><p class="learning-eyebrow">Учебный проект</p><h1>Команда, которая заботится о простом</h1><p>Небольшая демонстрационная карточка команды ZUma Bank. Все сведения вымышлены.</p></section>
-      <article class="team-card" aria-labelledby="team-name">
-        <div class="team-card__portrait" aria-hidden="true"><span>А</span></div>
-        <div class="team-card__content">
-          <p class="team-card__role">Учебный пример · клиентский сервис</p>
-          <h2 id="team-name">Алия Садыкова</h2>
-          <p class="team-card__description">Помогает разобраться с повседневными банковскими задачами и показывает, как устроены сервисы учебного банка.</p>
-          <dl class="team-card__facts"><div><dt>Направление</dt><dd>Клиентский опыт</dd></div><div><dt>Поддерживаемые языки</dt><dd>Русский, казахский, английский</dd></div></dl>
-          <a class="learning-button" href="/login">Перейти в кабинет <span aria-hidden="true">→</span></a>
-        </div>
-      </article>
-      <p class="learning-disclaimer">Данные персонажа придуманы для задания по HTML5 и не относятся к реальному сотруднику банка.</p>
+  <body>
+    <a data-copy="skip" class="skip-link" href="#main-content">К содержимому</a>
+    <header class="lab-header">
+      <a class="lab-brand" href="/" data-label="home" aria-label="Главная"><strong>ZU<span>ma</span></strong> Bank</a>
+      <zuma-preferences></zuma-preferences>
+    </header>
+    <main class="lab-main" id="main-content">
+      <nav class="lab-nav" data-label="nav" aria-label="Учебные страницы">
+        <a data-copy="team" href="/team.html" aria-current="page">Команда</a>
+        <a data-copy="goals" href="/learning/goals.html">Цели</a>
+        <a data-copy="validators" href="/learning/validators.html">Проверка форм</a>
+      </nav>
+      <div class="lab-spread">
+        <header class="lab-intro">
+          <p class="lab-kicker">HTML5</p>
+          <h1 data-copy="teamHeading">Команда банка.</h1>
+          <p data-copy="teamLead" class="lab-description">Знакомство с работой клиентского сервиса на примере вымышленного сотрудника.</p>
+        </header>
+        <article class="team-card lab-sheet" aria-labelledby="team-name">
+          <div class="team-card__content">
+            <p data-copy="teamRole" class="lab-kicker">Клиентский сервис</p>
+            <h2 data-copy="teamName" id="team-name">Алия Садыкова</h2>
+            <p data-copy="teamDesc" class="lab-description">Помогает клиентам разобраться со счетами, переводами и историей операций.</p>
+            <dl class="team-card__facts">
+              <div><dt data-copy="area">Направление</dt><dd data-copy="experience">Клиентский опыт</dd></div>
+              <div><dt data-copy="languages">Языки общения</dt><dd data-copy="spoken">Русский, казахский и английский</dd></div>
+            </dl>
+            <a class="lab-button" href="/login" data-copy="cabinet">Войти в кабинет</a>
+          </div>
+        </article>
+      </div>
     </main>
-    <footer class="learning-footer">ZUma Bank · Учебный проект</footer>
+    <footer class="lab-footer"><a href="/">ZUma Bank</a><span data-copy="project">Учебный проект</span></footer>
   </body>
 </html>

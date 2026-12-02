@@ -1,190 +1,283 @@
 <template>
-  <div class="public-page auth-page">
+  <div class="entry-page">
     <SiteHeader />
-    <main class="auth-stage" id="main-content">
-      <section class="auth-card" aria-labelledby="auth-title">
-        <div class="auth-card__eyebrow">{{ t('brand.school') }} <span class="eyebrow-dot" /> ZUma Bank</div>
-        <template v-if="stage === 'form'">
-          <h1 id="auth-title">{{ t(`auth.${mode}Title`) }}</h1>
-          <p class="auth-card__intro">{{ t(`auth.${mode}Text`) }}</p>
-          <InlineAlert :message="errorMessage" @dismiss="errorCode = ''" />
-
-          <form v-if="mode === 'login'" class="form-stack" @submit.prevent="login">
-            <label class="field"><span>{{ t('fields.identifier') }}</span><input v-model.trim="form.identifier" autocomplete="username" required /></label>
-            <label class="field"><span>{{ t('fields.password') }}</span><input v-model="form.password" type="password" autocomplete="current-password" required /></label>
-            <button class="button button--primary button--wide" type="submit" :disabled="busy">{{ busy ? t('common.loading') : t('auth.login') }} <span aria-hidden="true">→</span></button>
-          </form>
-
-          <form v-else-if="mode === 'register'" class="form-stack" @submit.prevent="startRegistration">
-            <div class="form-grid">
-              <label class="field"><span>{{ t('fields.firstName') }}</span><input v-model.trim="form.firstName" autocomplete="given-name" required maxlength="80" /></label>
-              <label class="field"><span>{{ t('fields.lastName') }}</span><input v-model.trim="form.lastName" autocomplete="family-name" required maxlength="80" /></label>
-            </div>
-            <label class="field"><span>{{ t('fields.username') }}</span><input v-model.trim="form.username" autocomplete="username" required maxlength="64" /></label>
-            <label class="field"><span>{{ t('fields.phone') }}</span><input v-model="form.phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" pattern="\+7[0-9]{10}" @blur="form.phone = formatPhoneInput(form.phone)" required /></label>
-            <div class="form-grid">
-              <label class="field"><span>{{ t('fields.password') }}</span><input v-model="form.password" type="password" autocomplete="new-password" required /></label>
-              <label class="field"><span>{{ t('fields.repeatPassword') }}</span><input v-model="form.repeatPassword" type="password" autocomplete="new-password" required /></label>
-            </div>
-            <p class="field-hint">{{ t('auth.passwordHint') }}</p>
-            <TurnstileWidget :key="turnstileVersion" v-model="turnstileToken" />
-            <button class="button button--primary button--wide" type="submit" :disabled="busy || !turnstileToken || !passwordsMatch">{{ busy ? t('common.loading') : t('auth.register') }} <span aria-hidden="true">→</span></button>
-            <p v-if="!passwordsMatch && form.repeatPassword" class="field-error">{{ t('errors.PASSWORDS_DO_NOT_MATCH') }}</p>
-          </form>
-
-          <form v-else class="form-stack" @submit.prevent="startRecovery">
-            <label class="field"><span>{{ t('fields.phone') }}</span><input v-model="form.phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" pattern="\+7[0-9]{10}" @blur="form.phone = formatPhoneInput(form.phone)" required /></label>
-            <TurnstileWidget :key="turnstileVersion" v-model="turnstileToken" />
-            <button class="button button--primary button--wide" type="submit" :disabled="busy || !turnstileToken">{{ busy ? t('common.loading') : t('auth.sendCode') }} <span aria-hidden="true">→</span></button>
-          </form>
-
-          <div class="auth-card__bottom">
-            <RouterLink v-if="mode === 'login'" to="/recover">{{ t('auth.forgot') }}</RouterLink>
-            <RouterLink v-if="mode === 'login'" to="/register">{{ t('auth.toRegister') }}</RouterLink>
-            <RouterLink v-if="mode !== 'login'" to="/login">{{ t('auth.toLogin') }}</RouterLink>
-          </div>
-        </template>
-
-        <template v-else>
-          <h1 id="auth-title">{{ stage === 'verify-register' ? t('auth.verifyTitle') : t('auth.recoverTitle') }}</h1>
-          <p class="auth-card__intro">{{ stage === 'verify-register' ? t('auth.verifyText') : t('auth.demoNotice') }}</p>
-          <InlineAlert :message="errorMessage" @dismiss="errorCode = ''" />
-          <div v-if="challenge?.demoCode" class="demo-code" aria-live="polite">
-            <small>{{ t('auth.demoCode') }}</small>
-            <strong>{{ challenge.demoCode }}</strong>
-            <span>{{ expiryText }}</span>
-          </div>
-          <p class="demo-notice">{{ t('auth.demoNotice') }}</p>
-          <form v-if="stage === 'verify-register'" class="form-stack" @submit.prevent="verifyRegistration">
-            <label class="field"><span>{{ t('fields.code') }}</span><input v-model.trim="form.code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
-            <button class="button button--primary button--wide" type="submit" :disabled="busy">{{ busy ? t('common.loading') : t('auth.verify') }} <span aria-hidden="true">→</span></button>
-          </form>
-          <form v-else class="form-stack" @submit.prevent="finishRecovery">
-            <label class="field"><span>{{ t('fields.code') }}</span><input v-model.trim="form.code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
-            <label class="field"><span>{{ t('fields.newPassword') }}</span><input v-model="form.newPassword" type="password" autocomplete="new-password" required /></label>
-            <button class="button button--primary button--wide" type="submit" :disabled="busy">{{ busy ? t('common.loading') : t('auth.finishReset') }} <span aria-hidden="true">→</span></button>
-          </form>
-          <button class="link-button auth-card__bottom" type="button" @click="backToForm">{{ t('common.back') }}</button>
-        </template>
-      </section>
-      <aside class="auth-aside">
-        <p class="auth-aside__label">{{ t('landing.eyebrow') }}</p>
-        <p class="auth-aside__quote">{{ t('brand.promise') }}</p>
-        <p class="auth-aside__foot">{{ t('landing.disclaimer') }}</p>
+    <main id="main-content" class="entry-layout">
+      <aside class="entry-rail">
+        <PhLeaf :size="25" weight="duotone" aria-hidden="true" />
+        <span>{{ t('brand.school') }}</span>
       </aside>
+
+      <section class="entry-panel" aria-labelledby="entry-title">
+        <header class="entry-heading">
+          <p v-if="mode !== 'login'" class="entry-step">{{ copy.step(step, mode === 'register' ? 3 : 2) }}</p>
+          <h1 ref="heading" id="entry-title" tabindex="-1">{{ title }}</h1>
+          <p v-if="mode === 'recover' && stage === 'form'" class="entry-intro">{{ t('auth.recoverText') }}</p>
+        </header>
+
+        <InlineAlert :message="errorMessage" />
+        <InlineAlert v-if="mode === 'login' && route.query.reset === 'done'" tone="success" :message="copy.resetDone" />
+
+        <form
+          :key="formKey"
+          class="entry-form"
+          :aria-busy="busy"
+          @submit.prevent="submit"
+        >
+          <template v-if="mode === 'login'">
+            <label class="entry-field" for="identifier">
+              <span>{{ t('fields.identifier') }}</span>
+              <input id="identifier" v-model.trim="form.identifier" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+            </label>
+            <AuthPassword v-model="form.password" id="password" :label="t('fields.password')" autocomplete="current-password">
+              <template #action>
+                <RouterLink class="entry-link entry-link--minor" to="/recover">{{ t('auth.forgot') }}</RouterLink>
+              </template>
+            </AuthPassword>
+          </template>
+
+          <template v-else-if="stage === 'form'">
+            <label class="entry-field" for="phone">
+              <span>{{ t('fields.phone') }}</span>
+              <input id="phone" v-model.trim="form.phone" name="tel" type="tel" autocomplete="tel" placeholder="+7 (700) 000 00 00" required @blur="normalizePhoneField" />
+            </label>
+            <template v-if="mode === 'register'">
+              <AuthPassword v-model="form.password" id="password" :label="t('fields.password')" :placeholder="copy.passwordHint" />
+              <AuthPassword
+                v-model="form.repeatPassword"
+                id="repeat-password"
+                :label="t('fields.repeatPassword')"
+                :described-by="passwordMismatch ? 'password-mismatch' : ''"
+              />
+              <p v-if="passwordMismatch" class="entry-form__error" id="password-mismatch">{{ t('errors.PASSWORDS_DO_NOT_MATCH') }}</p>
+            </template>
+          </template>
+
+          <template v-else-if="stage === 'identity'">
+            <div class="entry-names">
+              <label class="entry-field" for="first-name">
+                <span>{{ t('fields.firstName') }}</span>
+                <input id="first-name" v-model.trim="form.firstName" name="given-name" autocomplete="given-name" maxlength="80" required />
+              </label>
+              <label class="entry-field" for="last-name">
+                <span>{{ t('fields.lastName') }}</span>
+                <input id="last-name" v-model.trim="form.lastName" name="family-name" autocomplete="family-name" maxlength="80" required />
+              </label>
+            </div>
+            <label class="entry-field" for="username">
+              <span>{{ t('fields.username') }}</span>
+              <input id="username" v-model.trim="form.username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_]{3,64}" maxlength="64" required aria-describedby="username-hint" />
+              <small id="username-hint">{{ copy.usernameRule }}</small>
+            </label>
+          </template>
+
+          <template v-else>
+            <div v-if="challenge?.demoCode" class="entry-demo" role="status">
+              <div>
+                <span>{{ t('auth.demoCode') }}</span>
+                <strong>{{ challenge.demoCode }}</strong>
+              </div>
+              <span v-if="expiryText">{{ expiryText }}</span>
+            </div>
+            <p class="entry-intro">{{ t('auth.demoNotice') }}</p>
+            <label class="entry-field" for="code">
+              <span>{{ t('fields.code') }}</span>
+              <input id="code" v-model.trim="form.code" name="code" class="entry-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required />
+            </label>
+            <AuthPassword v-if="mode === 'recover'" v-model="form.newPassword" id="new-password" :label="t('fields.newPassword')" :placeholder="copy.passwordHint" />
+          </template>
+
+          <TurnstileWidget v-if="needsTurnstile" :key="turnstileVersion" v-model="turnstileToken" />
+
+          <button class="button button--primary entry-submit" type="submit" :disabled="busy || (needsTurnstile && !turnstileToken)">
+            <span>{{ busy ? t('common.loading') : submitText }}</span>
+            <PhArrowRight aria-hidden="true" :size="21" />
+          </button>
+        </form>
+
+        <footer class="entry-links">
+          <button v-if="stage !== 'form'" class="entry-link entry-back" type="button" :disabled="busy" @click="goBack">
+            <PhArrowLeft :size="15" aria-hidden="true" /> {{ t('common.back') }}
+          </button>
+          <p v-else-if="mode === 'login'">
+            {{ copy.noAccount }} <RouterLink class="entry-link" to="/register">{{ t('auth.register') }}</RouterLink>
+          </p>
+          <p v-else-if="mode === 'register'">
+            {{ copy.hasAccount }} <RouterLink class="entry-link" to="/login">{{ t('auth.login') }}</RouterLink>
+          </p>
+          <RouterLink v-else class="entry-link entry-back" to="/login"><PhArrowLeft :size="15" aria-hidden="true" />{{ copy.backToLogin }}</RouterLink>
+        </footer>
+      </section>
+      <p class="entry-caption">{{ t('brand.promise') }}</p>
     </main>
-    <footer class="public-footer"><span class="school-mark__leaf" aria-hidden="true">◒</span><span>{{ t('brand.school') }}</span></footer>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { PhArrowLeft, PhArrowRight, PhLeaf } from '@phosphor-icons/vue';
+import AuthPassword from '../components/AuthPassword.vue';
 import SiteHeader from '../components/SiteHeader.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 import TurnstileWidget from '../components/TurnstileWidget.vue';
 import { apiRequest, apiErrorCode } from '../api.js';
 import { session } from '../state/session.js';
-import { formatPhoneInput } from '../utils/format.js';
 import { useI18n } from '../i18n/index.js';
+import { authCopy } from '../i18n/auth-copy.js';
+import '../styles/auth.css';
 
 const props = defineProps({ mode: { type: String, default: 'login' } });
-const router = useRouter();
-const route = useRoute();
-const { t, locale } = useI18n();
 const mode = computed(() => props.mode);
+const { t, locale } = useI18n();
+const copy = computed(() => authCopy[locale.value] || authCopy.ru);
+const route = useRoute();
+const router = useRouter();
+const heading = ref(null);
 const stage = ref('form');
 const busy = ref(false);
 const errorCode = ref('');
 const challenge = ref(null);
-const turnstileToken = ref('');
 const turnstileVersion = ref(0);
-const form = ref({ firstName: '', lastName: '', username: '', phone: '', identifier: '', password: '', repeatPassword: '', newPassword: '', code: '' });
-const passwordsMatch = computed(() => form.value.password === form.value.repeatPassword);
-const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
+const turnstileToken = ref('');
+const form = ref(emptyForm());
+let requestVersion = 0;
+
+const formKey = computed(() => mode.value + '-' + stage.value);
+const passwordMismatch = computed(() => Boolean(form.value.repeatPassword) && form.value.password !== form.value.repeatPassword);
+const needsTurnstile = computed(() => stage.value === 'identity' || (mode.value === 'recover' && stage.value === 'form'));
+const step = computed(() => stage.value === 'form' ? 1 : stage.value === 'verify' && mode.value === 'register' ? 3 : 2);
+const title = computed(() => {
+  if (stage.value === 'verify') return mode.value === 'register' ? copy.value.verify : copy.value.reset;
+  return copy.value[stage.value === 'identity' ? 'identity' : mode.value];
+});
+const submitText = computed(() => {
+  if (mode.value === 'login') return copy.value.loginAction;
+  if (stage.value === 'verify') return t(mode.value === 'register' ? 'auth.verify' : 'auth.finishReset');
+  if (stage.value === 'identity') return t('auth.register');
+  return t(mode.value === 'register' ? 'common.continue' : 'auth.sendCode');
+});
+const errorMessage = computed(() => {
+  if (errorCode.value === 'PASSWORD_LENGTH') return copy.value.passwordRule;
+  if (errorCode.value === 'INVALID_PHONE') return copy.value.phoneRule;
+  return errorCode.value ? t('errors.' + errorCode.value) : '';
+});
 const expiryText = computed(() => {
   if (!challenge.value?.expiresAt) return '';
-  const date = new Date(challenge.value.expiresAt);
-  return t('auth.expires', { time: new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(date) });
+  const time = new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(new Date(challenge.value.expiresAt));
+  return t('auth.expires', { time });
 });
-watch(mode, () => resetForm());
 
-function resetForm() {
-  stage.value = 'form';
+function emptyForm() {
+  return { firstName: '', lastName: '', username: '', phone: '', identifier: '', password: '', repeatPassword: '', newPassword: '', code: '' };
+}
+
+watch(mode, () => {
+  requestVersion += 1;
+  busy.value = false;
+  form.value = emptyForm();
+  moveTo('form');
+});
+onBeforeUnmount(() => { requestVersion += 1; });
+
+function moveTo(nextStage) {
+  stage.value = nextStage;
   errorCode.value = '';
-  challenge.value = null;
   turnstileToken.value = '';
   form.value.code = '';
-  turnstileVersion.value += 1;
+  if (nextStage !== 'verify') challenge.value = null;
+  nextTick(() => heading.value?.focus());
 }
 
-function refreshTurnstile() {
-  turnstileToken.value = '';
-  turnstileVersion.value += 1;
+function goBack() {
+  moveTo(mode.value === 'register' && stage.value === 'verify' ? 'identity' : 'form');
 }
 
-async function runRequest(action) {
-  busy.value = true;
-  errorCode.value = '';
-  try {
-    await action();
-  } catch (error) {
-    errorCode.value = apiErrorCode(error);
-  } finally {
-    busy.value = false;
+function normalizePhoneField() {
+  const value = form.value.phone;
+  if (!/^[+\d\s()-]+$/.test(value)) return;
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 10) form.value.phone = '+7' + digits;
+  if (digits.length === 11 && /^[78]/.test(digits)) form.value.phone = '+7' + digits.slice(1);
+}
+
+function validPassword(value) {
+  return Array.from(value).length >= 8 && new TextEncoder().encode(value).length <= 72;
+}
+
+function validateFields() {
+  if (mode.value !== 'login' && stage.value === 'form') {
+    normalizePhoneField();
+    if (!/^\+7[067]\d{9}$/.test(form.value.phone)) {
+      document.getElementById('phone')?.focus();
+      errorCode.value = 'INVALID_PHONE';
+      return false;
+    }
   }
+  const setsPassword = mode.value === 'register' && stage.value === 'form';
+  const resetsPassword = mode.value === 'recover' && stage.value === 'verify';
+  if ((setsPassword || resetsPassword) && !validPassword(setsPassword ? form.value.password : form.value.newPassword)) {
+    document.getElementById(resetsPassword ? 'new-password' : 'password')?.focus();
+    errorCode.value = 'PASSWORD_LENGTH';
+    return false;
+  }
+  if (setsPassword && passwordMismatch.value) {
+    document.getElementById('repeat-password')?.focus();
+    return false;
+  }
+  return true;
 }
 
-async function login() {
-  await runRequest(async () => {
-    const user = await apiRequest('/auth/login', { method: 'POST', body: { identifier: form.value.identifier, password: form.value.password } });
-    session.setUser(user);
-    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard';
-    await router.push(next);
-  });
-}
-
-async function startRegistration() {
-  if (!passwordsMatch.value) return;
-  await runRequest(async () => {
-    challenge.value = await apiRequest('/auth/register/start', { method: 'POST', body: {
-      firstName: form.value.firstName.trim(),
-      lastName: form.value.lastName.trim(),
-      username: form.value.username.trim(),
-      phone: formatPhoneInput(form.value.phone),
-      password: form.value.password,
-      turnstileToken: turnstileToken.value,
-    } });
-    stage.value = 'verify-register';
-    refreshTurnstile();
-  });
-}
-
-async function verifyRegistration() {
-  await runRequest(async () => {
-    const user = await apiRequest('/auth/register/verify', { method: 'POST', body: { challengeId: challenge.value.challengeId, code: form.value.code } });
-    session.setUser(user);
-    await router.push('/dashboard');
-  });
-}
-
-async function startRecovery() {
-  await runRequest(async () => {
-    challenge.value = await apiRequest('/auth/password-reset/start', { method: 'POST', body: { phone: formatPhoneInput(form.value.phone), turnstileToken: turnstileToken.value } });
-    stage.value = 'verify-reset';
-    refreshTurnstile();
-  });
-}
-
-async function finishRecovery() {
-  await runRequest(async () => {
-    await apiRequest('/auth/password-reset/finish', { method: 'POST', body: { challengeId: challenge.value.challengeId, code: form.value.code, newPassword: form.value.newPassword } });
-    await router.replace({ name: 'login', query: { reset: 'done' } });
-  });
-}
-
-function backToForm() {
-  resetForm();
-  form.value.code = '';
+async function submit() {
+  if (busy.value) return;
+  errorCode.value = '';
+  if (!validateFields()) return;
+  if (mode.value === 'register' && stage.value === 'form') {
+    moveTo('identity');
+    return;
+  }
+  if (needsTurnstile.value && !turnstileToken.value) return;
+  const version = ++requestVersion;
+  busy.value = true;
+  try {
+    if (mode.value === 'login') {
+      const user = await apiRequest('/auth/login', {
+        method: 'POST', body: { identifier: form.value.identifier, password: form.value.password },
+      });
+      if (version !== requestVersion) return;
+      session.setUser(user);
+      const next = route.query.next;
+      await router.push(typeof next === 'string' && /^\/(?!\/)/.test(next) ? next : '/dashboard');
+    } else if (stage.value === 'verify') {
+      const body = { challengeId: challenge.value.challengeId, code: form.value.code };
+      if (mode.value === 'register') {
+        const user = await apiRequest('/auth/register/verify', { method: 'POST', body });
+        if (version !== requestVersion) return;
+        session.setUser(user);
+        await router.push('/dashboard');
+      } else {
+        await apiRequest('/auth/password-reset/finish', { method: 'POST', body: { ...body, newPassword: form.value.newPassword } });
+        if (version === requestVersion) await router.replace({ name: 'login', query: { reset: 'done' } });
+      }
+    } else {
+      const registering = mode.value === 'register';
+      const { phone, firstName, lastName, username, password } = form.value;
+      const payload = await apiRequest(registering ? '/auth/register/start' : '/auth/password-reset/start', {
+        method: 'POST',
+        body: { phone, turnstileToken: turnstileToken.value, ...(registering ? { firstName, lastName, username, password } : {}) },
+      });
+      if (version !== requestVersion) return;
+      challenge.value = payload;
+      moveTo('verify');
+    }
+  } catch (error) {
+    if (version !== requestVersion) return;
+    errorCode.value = apiErrorCode(error);
+    if (needsTurnstile.value) {
+      turnstileToken.value = '';
+      turnstileVersion.value += 1;
+    }
+  } finally {
+    if (version === requestVersion) busy.value = false;
+  }
 }
 </script>

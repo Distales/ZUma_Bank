@@ -2,7 +2,10 @@
   <div class="turnstile-field">
     <div v-if="siteKey" ref="mountPoint" class="turnstile-field__mount" />
     <p v-else class="turnstile-field__missing">{{ t('auth.turnstileMissing') }}</p>
-    <p v-if="loadError" class="field-error" role="alert">{{ t('errors.TURNSTILE_UNAVAILABLE') }}</p>
+    <div v-if="loadError">
+      <p class="field-error" role="alert">{{ t('errors.TURNSTILE_UNAVAILABLE') }}</p>
+      <button class="text-link" type="button" @click="renderWidget">{{ t('common.retry') }}</button>
+    </div>
   </div>
 </template>
 
@@ -11,14 +14,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { preferences } from '../state/preferences.js';
 import { useI18n } from '../i18n/index.js';
 
-const props = defineProps({ modelValue: { type: String, default: '' } });
+defineProps({ modelValue: { type: String, default: '' } });
 const emit = defineEmits(['update:modelValue']);
 const { t } = useI18n();
 const mountPoint = ref(null);
 const loadError = ref(false);
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 let widgetId = null;
-let disposed = false;
+let version = 0;
 
 function loadTurnstile() {
   if (window.turnstile) return Promise.resolve();
@@ -39,37 +42,50 @@ function loadTurnstile() {
     script.defer = true;
     script.dataset.zumaTurnstile = 'true';
     script.onload = resolve;
-    script.onerror = reject;
+    script.onerror = (error) => {
+      script.remove();
+      reject(error);
+    };
     document.head.append(script);
   });
 }
 
 async function renderWidget() {
   if (!siteKey || !mountPoint.value) return;
+  const rendering = ++version;
+  if (widgetId !== null) window.turnstile?.remove(widgetId);
+  widgetId = null;
+  emit('update:modelValue', '');
+  loadError.value = false;
   try {
     await loadTurnstile();
-    if (disposed || !mountPoint.value || !window.turnstile) return;
+    if (version !== rendering || !mountPoint.value) return;
     widgetId = window.turnstile.render(mountPoint.value, {
       sitekey: siteKey,
       theme: preferences.theme,
-      callback: (token) => emit('update:modelValue', token),
-      'expired-callback': () => emit('update:modelValue', ''),
+      callback: (token) => {
+        if (version !== rendering) return;
+        loadError.value = false;
+        emit('update:modelValue', token);
+      },
+      'expired-callback': () => {
+        if (version === rendering) emit('update:modelValue', '');
+      },
       'error-callback': () => {
+        if (version !== rendering) return;
         emit('update:modelValue', '');
         loadError.value = true;
       },
     });
   } catch {
-    loadError.value = true;
+    if (rendering === version) loadError.value = true;
   }
 }
 
 onMounted(renderWidget);
-watch(() => props.modelValue, (value) => {
-  if (!value) loadError.value = false;
-});
+watch(() => preferences.theme, renderWidget);
 onBeforeUnmount(() => {
-  disposed = true;
+  version += 1;
   if (widgetId !== null && window.turnstile) window.turnstile.remove(widgetId);
 });
 </script>

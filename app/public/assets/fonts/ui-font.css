@@ -1,0 +1,13 @@
+/* Self-hosted Noto Sans 2.015 from google/fonts, normal width, with Latin
+   and Cyrillic in one variable font. The SIL license is included in OFL.txt. */
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/fonts/noto-sans-ui.woff2') format('woff2');
+}
+
+:root {
+  --font-ui: 'Noto Sans', 'Segoe UI', sans-serif;
+}

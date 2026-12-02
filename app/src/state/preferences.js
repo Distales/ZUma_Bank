@@ -1,32 +1,18 @@
-import { reactive, watch } from 'vue';
+import { reactive } from 'vue';
 
-function readTheme() {
-  const saved = localStorage.getItem('zuma.theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+// The same preference store serves the Vue app, HTML exercises and server-rendered pages.
+const store = window.ZUmaPreferences;
+export const preferences = reactive({ ...store.getSnapshot() });
+export const setTheme = store.setTheme;
+export const setLocale = store.setLocale;
+
+function updatePreferences(event) {
+  Object.assign(preferences, event.detail);
 }
 
-export const preferences = reactive({
-  theme: readTheme(),
-  locale: localStorage.getItem('zuma.locale') || 'ru',
-});
-
-export function setTheme(theme) {
-  preferences.theme = theme === 'dark' ? 'dark' : 'light';
+document.addEventListener('zuma:preferences', updatePreferences);
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => document.removeEventListener('zuma:preferences', updatePreferences));
 }
-
-export function setLocale(locale) {
-  if (['ru', 'kk', 'en'].includes(locale)) preferences.locale = locale;
-}
-
-watch(() => preferences.theme, (theme) => {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem('zuma.theme', theme);
-}, { immediate: true });
-
-watch(() => preferences.locale, (locale) => {
-  document.documentElement.lang = locale;
-  localStorage.setItem('zuma.locale', locale);
-}, { immediate: true });
 
 export const prefersReducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

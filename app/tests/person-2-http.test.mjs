@@ -17,6 +17,24 @@ async function withServer(fn, verifier = async () => false) {
   finally { await new Promise((resolve, reject) => server.close((e) => e ? reject(e) : resolve())); }
 }
 
+test('unavailable API modules and unknown routes return JSON errors', async () => {
+  await withServer(async (base) => {
+    for (const [path, status, code] of [
+      ['/api/v1/transactions', 501, 'FEATURE_UNAVAILABLE'],
+      ['/api/v1/recipients', 501, 'FEATURE_UNAVAILABLE'],
+      ['/api/v1/admin/requests', 501, 'FEATURE_UNAVAILABLE'],
+      ['/api/v1/unknown', 404, 'ENDPOINT_NOT_FOUND'],
+    ]) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, status);
+      assert.match(response.headers.get('content-type'), /application\/json/);
+      const payload = await response.json();
+      assert.equal(payload.error.code, code);
+      assert.equal(typeof payload.error.requestId, 'string');
+    }
+  });
+});
+
 test('protected API and server-rendered page refuse missing session', async () => {
   await withServer(async (base) => {
     for (const path of ['/api/v1/me', '/api/v1/accounts', '/account-summary']) {
