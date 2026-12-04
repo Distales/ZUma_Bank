@@ -1,5 +1,5 @@
 import express from 'express';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,44 @@ addFormats(ajv);
 const validators = Object.fromEntries(['RegisterInput', 'VerifyCodeInput', 'LoginInput', 'ResetStartInput', 'ResetFinishInput'].map((name) => [name, ajv.compile({ components: spec.components, $ref: `#/components/schemas/${name}` })]));
 
 const defaultFrontendDir = fileURLToPath(new URL('../dist/', import.meta.url));
+const transmissions = [
+  { title: 'ЗЕРКАЛО', message: 'Отражение моргнуло первым. Потом показало, кто стоит за тобой.' },
+  { title: 'ЭХО', message: 'Твой голос донёсся из пустой комнаты. Он просил тебя не отвечать.' },
+  { title: 'ПЕПЕЛ', message: 'Под пеплом лежит отпечаток ладони. Снизу его накрыла другая.' },
+  { title: 'ГЛАЗ', message: 'Печать закрыли воском. Глаз под воском всё равно поворачивается вслед за тобой.' },
+  { title: 'ПРОВАЛ', message: 'Повернись к колодцу спиной. Послушай, как он становится глубже.' },
+  { title: 'ПЕРЕМОТКА', message: 'Плёнка кончилась. В последнем кадре кто-то продолжает приближаться.' },
+  { title: 'ДВЕРЬ', message: 'На лестнице нет этого этажа. Дверь всё равно открылась.' },
+  { title: 'СЛЕД', message: 'Мокрые следы начинаются у кровати. Последний отпечаток на потолке.' },
+  { title: 'ШКАФ', message: 'Шкаф заперт изнутри. Кто-то очень терпеливо примеряет твою одежду.' },
+  { title: 'СТУК', message: 'Три удара в стену. Отвечают из комнаты у тебя за спиной.' },
+  { title: 'КЛЮЧ', message: 'Ключ повернулся сам. С той стороны сказали твоё имя.' },
+  { title: 'ВОЛОСЫ', message: 'Из сливного отверстия тянется прядь. Она натягивается, если отойти.' },
+  { title: 'СОН', message: 'Во сне ты считал зубы. Утром досчитал кто-то под подушкой.' },
+  { title: 'ЛИФТ', message: 'Лифт едет вниз уже час. Кнопки медленно проступают изнутри металла.' },
+  { title: 'ОКНО', message: 'За окном стоят люди. Ты живёшь на девятом этаже.' },
+  { title: 'СЪЁМКА', message: 'На ночной записи ты просыпаешься, садишься и всю ночь смотришь на себя.' },
+  { title: 'ЗАПИСЬ', message: 'На диктофоне слышно твоё дыхание. Второе постепенно подстраивается под первое.' },
+  { title: 'ЧАСЫ', message: 'В три ночи часы пошли обратно. Шаги в коридоре продолжили приближаться.' },
+  { title: 'СОСЕД', message: 'Сосед за стеной перестал кашлять. Теперь он пробует дышать твоими лёгкими.' },
+  { title: 'КОМНАТА', message: 'Комната стала на шаг короче. Измерь её снова.' },
+  { title: 'ВИТРИНА', message: 'Манекен смотрит на твоё отражение. От отражения он ждёт кивка.' },
+  { title: 'ГОЛОС', message: 'Приёмник сказал: «Тише». Шёпот шёл из-под его выключенного динамика.' },
+  { title: 'ПРОСТЫНЯ', message: 'Под простынёй нет тела. Всё, что было под ней, теперь ходит по комнате.' },
+  { title: 'ПОЧЕРК', message: 'Твоя рука записала: «Спрячь лицо». Ты всё это время держал глаза закрытыми.' },
+  { title: 'СВЕЧА', message: 'Пламя гаснет на каждом выдохе. Ты ещё ни разу не дышал.' },
+  { title: 'ЛЕСТНИЦА', message: 'На счёт «семь» под ступенью стало тесно. Считай дальше вслух.' },
+  { title: 'ТЕЛЕФОН', message: 'В трубке попросили выключить свет. Отражение на экране послушалось.' },
+  { title: 'СЕМЬЯ', message: 'На семейном снимке ты стоишь в чужой одежде. Сегодня она висит у тебя в шкафу.' },
+  { title: 'ПОТОЛОК', message: 'С потолка падает пыль. Кто-то осторожно переставляет пальцы с другой стороны.' },
+  { title: 'ОБРАТНО', message: 'Тень шла за тобой до дверей. В комнату она вошла первой.' },
+  { title: 'ПРИМЕТА', message: 'Не смотри в глазок дважды. Первый раз из коридора смотрят на тебя.' },
+  { title: 'МАЯК', message: 'Маяк светит в глубину, под воду. В ответ снизу медленно раскрывается глаз.' },
+  { title: 'КРОВАТЬ', message: 'Матрас прогнулся рядом с тобой. Тёплое место сдвинулось ближе.' },
+  { title: 'ПОРОГ', message: 'Ты переступил порог. Что-то продолжает стоять там в твоей позе.' },
+  { title: 'БЕЛЫЙ ШУМ', message: 'Останови шум на полуслове. Услышишь, как кто-то заканчивает фразу у самого уха.' },
+  { title: 'ПОСЛЕДНИЙ СИГНАЛ', message: 'У этого сообщения нет отправителя. Ответ уже напечатан твоими пальцами.' },
+];
 
 export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, frontendDir = defaultFrontendDir }) {
   if (Buffer.byteLength(challengeSecret ?? '') < 32 || !turnstileSecret || !allowedOrigins?.length) throw new Error('Security configuration missing');
@@ -30,6 +68,10 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
   const accounts = createAccountService(pool, { recordInitialGrant });
   app.disable('x-powered-by');
   app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').status(200).json({ status: 'ok' }));
+  app.get('/api/666', (_req, res) => {
+    const index = randomInt(transmissions.length);
+    res.set('Cache-Control', 'no-store').json({ index: index + 1, ...transmissions[index] });
+  });
   app.set('view engine', 'ejs');
   app.set('views', fileURLToPath(new URL('./views', import.meta.url)));
   app.use('/ui', express.static(fileURLToPath(new URL('../public/ui/', import.meta.url))));
@@ -107,9 +149,10 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
     const entryHtml = readFileSync(entryPath, 'utf8').replace('</head>', publicConfig + '</head>');
     const sendEntry = (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(entryHtml);
     app.get(['/', '/index.html'], sendEntry);
+    app.get('/666', (_req, res) => res.sendFile(join(frontendDir, '666', 'index.html')));
     app.use(express.static(frontendDir, { index: false, redirect: false }));
     app.get('/{*page}', (req, res, next) => {
-      if (!req.accepts('html') || req.path.includes('.') || /^\/(?:api|assets|learning|ui)(?:\/|$)/.test(req.path)) return next();
+      if (!req.accepts('html') || req.path.includes('.') || /^\/(?:api|assets|learning|ui|666)(?:\/|$)/.test(req.path)) return next();
       return sendEntry(req, res);
     });
   }
