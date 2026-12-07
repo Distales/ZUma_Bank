@@ -7,9 +7,13 @@ import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { createAuthService, ServiceError } from './auth-service.mjs';
 import { createAccountService } from './account-service.mjs';
+import { createTransferService, recordInitialGrant } from './transfer-service.mjs';
+import { createRecipientService } from './recipient-service.mjs';
 import { isAllowedOrigin, verifyTurnstile } from './security.mjs';
 import { createAuthController } from './controllers/auth-controller.mjs';
 import { createAccountController } from './controllers/account-controller.mjs';
+import { createTransferController } from './controllers/transfer-controller.mjs';
+import { createRecipientController } from './controllers/recipient-controller.mjs';
 import { createApiRouter } from './routes/api.mjs';
 
 const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url)));
@@ -61,11 +65,13 @@ const transmissions = [
   { title: 'ПОСЛЕДНИЙ СИГНАЛ', message: 'У этого сообщения нет отправителя. Ответ уже напечатан твоими пальцами.' },
 ];
 
-export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, frontendDir = defaultFrontendDir }) {
+export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: recordGrant = recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, frontendDir = defaultFrontendDir }) {
   if (Buffer.byteLength(challengeSecret ?? '') < 32 || !turnstileSecret || !allowedOrigins?.length) throw new Error('Security configuration missing');
   const app = express();
   const auth = createAuthService({ pool, challengeSecret });
-  const accounts = createAccountService(pool, { recordInitialGrant });
+  const accounts = createAccountService(pool, { recordInitialGrant: recordGrant });
+  const transfers = createTransferService(pool);
+  const recipients = createRecipientService(pool);
   app.disable('x-powered-by');
   app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').status(200).json({ status: 'ok' }));
   app.get('/api/666', (_req, res) => {
@@ -120,7 +126,7 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
   }
   const authController = createAuthController({ auth, loadUser, getToken: token, cookieOptions });
   const accountController = createAccountController(accounts);
-  const api = createApiRouter({ auth: authController, accounts: accountController, validate, rateLimit, turnstile, session, clientOnly });
+  const api = createApiRouter({ auth: authController, accounts: accountController, transfers: createTransferController(transfers), recipients: createRecipientController(recipients), validate, rateLimit, turnstile, session, clientOnly });
   app.use('/api/v1', api);
   if (adminRouter) {
     // The module's router expects paths beginning /admin or /technical and
