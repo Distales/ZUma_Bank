@@ -8,6 +8,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "server": "node server/index.mjs",
     "migrate": "node server/migrate.mjs",
+    "test:transfers": "node --test tests/transfers.test.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

@@ -38,11 +38,11 @@ test('serves the compiled frontend, deep links and public site key on the API or
   }, undefined, { frontendDir, turnstileSiteKey: 'public-site-key' });
 });
 
-test('unavailable API modules and unknown routes return JSON errors', async () => {
+test('implemented client APIs require a session and unknown routes return JSON errors', async () => {
   await withServer(async (base) => {
     for (const [path, status, code] of [
-      ['/api/v1/transactions', 501, 'FEATURE_UNAVAILABLE'],
-      ['/api/v1/recipients', 501, 'FEATURE_UNAVAILABLE'],
+      ['/api/v1/transactions', 401, 'SESSION_REQUIRED'],
+      ['/api/v1/recipients', 401, 'SESSION_REQUIRED'],
       ['/api/v1/admin/requests', 501, 'FEATURE_UNAVAILABLE'],
       ['/api/v1/unknown', 404, 'ENDPOINT_NOT_FOUND'],
     ]) {
