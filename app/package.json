@@ -1,0 +1,32 @@
+{
+  "name": "zuma-bank",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "server": "node server/index.mjs",
+    "migrate": "node server/migrate.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/vue": "^2.2.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "bcryptjs": "^3.0.3",
+    "bootstrap": "5.3.9",
+    "drizzle-orm": "^0.45.4",
+    "ejs": "^7.0.2",
+    "express": "5.3.0",
+    "helmet": "8.3.0",
+    "jose": "6.3.0",
+    "pg": "8.23.1",
+    "saxes": "6.0.0",
+    "vue": "^3.5.0",
+    "vue-router": "^4.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "latest",
+    "vite": "latest"
+  }
+}

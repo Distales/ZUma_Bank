@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="canonical" href="https://zuma-bank.onrender.com/team.html" />
+    <meta name="description" content="Учебная страница о команде ZUma Bank и работе клиентского сервиса." />
+    <title data-copy="teamTitle">Команда · ZUma Bank</title>
+    <link rel="stylesheet" href="/learning/learning.css" />
+    <link rel="stylesheet" href="/ui/preferences.css" />
+    <script src="/ui/preferences.js"></script>
+    <script type="module" src="/learning/lab.js"></script>
+  </head>
+  <body>
+    <a data-copy="skip" class="skip-link" href="#main-content">К содержимому</a>
+    <header class="lab-header">
+      <a class="lab-brand" href="/" data-label="home" aria-label="Главная"><strong>ZU<span>ma</span></strong> Bank</a>
+      <zuma-preferences></zuma-preferences>
+    </header>
+    <main class="lab-main" id="main-content">
+      <nav class="lab-nav" data-label="nav" aria-label="Учебные страницы">
+        <a data-copy="team" href="/team.html" aria-current="page">Команда</a>
+        <a data-copy="goals" href="/learning/goals.html">Цели</a>
+        <a data-copy="validators" href="/learning/validators.html">Проверка форм</a>
+      </nav>
+      <div class="lab-spread">
+        <header class="lab-intro">
+          <p class="lab-kicker">HTML5</p>
+          <h1 data-copy="teamHeading">Команда банка.</h1>
+          <p data-copy="teamLead" class="lab-description">Знакомство с работой клиентского сервиса на примере вымышленного сотрудника.</p>
+        </header>
+        <article class="team-card lab-sheet" aria-labelledby="team-name">
+          <div class="team-card__content">
+            <p data-copy="teamRole" class="lab-kicker">Клиентский сервис</p>
+            <h2 data-copy="teamName" id="team-name">Алия Садыкова</h2>
+            <p data-copy="teamDesc" class="lab-description">Помогает клиентам разобраться со счетами, переводами и историей операций.</p>
+            <dl class="team-card__facts">
+              <div><dt data-copy="area">Направление</dt><dd data-copy="experience">Клиентский опыт</dd></div>
+              <div><dt data-copy="languages">Языки общения</dt><dd data-copy="spoken">Русский, казахский и английский</dd></div>
+            </dl>
+            <a class="lab-button" href="/login" data-copy="cabinet">Войти в кабинет</a>
+          </div>
+        </article>
+      </div>
+    </main>
+    <footer class="lab-footer"><a href="/">ZUma Bank</a><span data-copy="project">Учебный проект</span></footer>
+  </body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+  <meta name="theme-color" content="#110403">
+  <title>Канал 666 — Камера пепла</title>
+  <link rel="stylesheet" href="/assets/fonts/ui-font.css">
+  <link rel="stylesheet" href="/666/chamber.css">
+  <script type="module" src="/666/chamber.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="/">↖ Выйти из эфира</a>
+    <span aria-hidden="true">☠</span>
+    <button id="motion" type="button" aria-pressed="false">Пауза эффектов</button>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="art" aria-hidden="true"></div>
+      <div class="rings" aria-hidden="true"></div>
+      <div class="scanlines" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="frequency"><span></span> ПОДПОЛЬНЫЙ ЭФИР · 666 МГц</p>
+        <h1 id="title">КАМЕРА<br><em>ПЕПЛА</em></h1>
+      </div>
+      <div class="coordinates" aria-hidden="true"><span>⛧</span><span>VI<br>VI<br>VI</span></div>
+    </section>
+    <nav class="ticker" aria-label="Разделы">
+      <a href="#signal">Оракул</a><span aria-hidden="true">✦</span>
+      <a href="#mirrors">Зеркала</a><span aria-hidden="true">✦</span>
+      <a href="/666">Настроить заново</a>
+    </nav>
+    <div class="oracle-zone" id="signal">
+    <div class="membrane" aria-hidden="true"><div></div></div>
+    <section class="oracle" aria-labelledby="oracle-title">
+      <div class="oracle-intro"><span class="sigil" aria-hidden="true">⛧</span><h2 id="oracle-title">Спроси у тьмы</h2>
+      <p>Настрой приёмник. Из помех проступит послание.</p></div>
+      <div class="receiver">
+        <div class="receiver-display" role="status">
+          <p class="channel" id="channel">ОРАКУЛ / ОЖИДАНИЕ</p>
+          <p id="message">Ш-ш-ш…</p>
+        </div>
+        <button type="button" id="receive">Поймать сигнал <span aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+    </div>
+    <section class="mirrors" id="mirrors" aria-labelledby="mirror-title">
+      <h2 id="mirror-title">Кривые зеркала</h2>
+      <div class="presets" role="group" aria-label="Цветовая настройка сцены">
+        <button type="button" data-preset="ember" aria-pressed="true">Пепел</button>
+        <button type="button" data-preset="violet" aria-pressed="false">Пурпур</button>
+        <button type="button" data-preset="acid" aria-pressed="false">Яд</button>
+      </div>
+    </section>
+  </main>
+  <footer><a href="/">↖ Вернуться на главную</a><span aria-hidden="true">666</span></footer>
+  <div id="blood-trail" aria-hidden="true"></div>
+</body>
+</html>

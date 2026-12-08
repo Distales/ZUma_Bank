@@ -1,0 +1,21 @@
+body { font-family: var(--font-ui, 'Segoe UI', sans-serif); }
+.lab-brand { color: var(--ink); }
+.access-card { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.access-card .form-control { color: var(--ink); background: var(--canvas); border-color: var(--line); resize: vertical; }
+.access-card .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--accent) 23%, transparent); }
+.access-card .btn-primary {
+  --bs-btn-color: var(--button-ink);
+  --bs-btn-bg: var(--button);
+  --bs-btn-border-color: var(--button);
+  --bs-btn-hover-color: var(--button-ink);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--button) 90%, var(--ink));
+  --bs-btn-hover-border-color: var(--button);
+}
+.access-card .btn-outline-secondary {
+  --bs-btn-color: var(--ink);
+  --bs-btn-border-color: var(--line);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-bg: var(--canvas);
+  --bs-btn-hover-border-color: var(--accent);
+}
+.access-result:not(:empty) { min-height: 1.5em; color: var(--muted); }

@@ -1,0 +1,95 @@
+zuma-preferences {
+  --control-ink: var(--ink, #203123);
+  --control-muted: var(--muted, #55614e);
+  --control-accent: var(--accent, #617047);
+  --control-line: var(--line, #4e5f4138);
+  --control-wash: var(--wash, #e7e8db);
+  --control-button: var(--button-bg, var(--button, #4d603b));
+  --control-button-ink: var(--button-ink, #fffdf1);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: clamp(12px, 1.8vw, 28px);
+}
+:root[data-theme="dark"] zuma-preferences {
+  --control-ink: var(--ink, #f5f3e8);
+  --control-muted: var(--muted, #b8c0af);
+  --control-accent: var(--accent, #c0cda1);
+  --control-line: var(--line, #c7d0b93b);
+  --control-wash: var(--wash, #323e33);
+  --control-button: var(--button-bg, var(--button, #c5cfa8));
+  --control-button-ink: var(--button-ink, #202d20);
+}
+zuma-preferences *, zuma-preferences *::after { box-sizing: border-box; }
+zuma-preferences .language-list,
+zuma-preferences .theme-control,
+zuma-preferences .theme-control__track,
+zuma-preferences .language-menu { display: flex; align-items: center; }
+zuma-preferences .language-list { gap: clamp(3px, .6vw, 12px); }
+zuma-preferences button, zuma-preferences select { font-family: inherit; cursor: pointer; }
+zuma-preferences button:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+zuma-preferences .language-list button {
+  position: relative;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--control-muted);
+  font-size: .72rem;
+  font-weight: 570;
+  letter-spacing: .065em;
+}
+zuma-preferences .language-list button[aria-pressed="true"] { color: var(--control-ink); font-weight: 760; }
+zuma-preferences .language-list button::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 2px;
+  background: var(--control-accent);
+  transform: scaleX(0);
+  transition: transform .25s;
+}
+zuma-preferences .language-list button[aria-pressed="true"]::after,
+zuma-preferences .language-list button:hover::after { transform: scaleX(1); }
+zuma-preferences .preferences-bar__rule { height: 22px; border-left: 1px solid var(--control-line); }
+zuma-preferences .theme-control { min-height: 44px; justify-content: center; border: 0; padding: 0; background: transparent; }
+zuma-preferences .theme-control__track {
+  position: relative;
+  width: 65px;
+  height: 32px;
+  justify-content: space-between;
+  padding: 0 9px;
+  border: 1px solid var(--control-line);
+  border-radius: 35px;
+  background: color-mix(in srgb, var(--control-wash) 80%, transparent);
+}
+zuma-preferences .theme-control__thumb {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--control-button);
+  box-shadow: 0 1px 3px #121d182a;
+  transition: transform .55s cubic-bezier(.22,.74,.26,1), background-color .5s;
+}
+zuma-preferences .theme-control__track svg { position: relative; color: var(--control-muted); transition: color .35s; }
+zuma-preferences .theme-control__track .theme-control__sun,
+[data-theme="dark"] zuma-preferences .theme-control__track .theme-control__moon { color: var(--control-button-ink); }
+[data-theme="dark"] zuma-preferences .theme-control__track .theme-control__sun { color: var(--control-muted); }
+[data-theme="dark"] zuma-preferences .theme-control__thumb { transform: translateX(33px); }
+zuma-preferences .language-menu { display: none; position: relative; min-height: 44px; gap: 4px; font-size: .74rem; font-weight: 700; color: var(--control-ink); }
+zuma-preferences .language-menu select { position: absolute; inset: 0; width: 100%; opacity: 0; }
+zuma-preferences .language-menu:focus-within { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+@media (max-width: 620px) {
+  zuma-preferences .language-list { display: none; }
+  zuma-preferences .language-menu { display: flex; }
+  zuma-preferences { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  zuma-preferences *, zuma-preferences *::after { transition: none !important; }
+}

@@ -4,5 +4,8 @@ Obsidian/.obsidian/
 !.env.example
 *.log
 node_modules/
+app/dist/
 .DS_Store
 Thumbs.db
+~$*.docx
+.tools/
