@@ -1,0 +1,12 @@
+.git
+.tools
+**/node_modules
+**/.env
+**/.env.*
+**/dist
+Obsidian
+app/tests
+app/src/syllabus
+docs/*
+!docs/openapi.json
+**/~$*.docx
