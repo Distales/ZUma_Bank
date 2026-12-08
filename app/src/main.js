@@ -35,7 +35,8 @@ router.beforeEach(async (to) => {
     if (!session.user) return { name: 'login', query: { next: to.fullPath } };
     const allowedRoles = to.meta.roles;
     if (allowedRoles && !allowedRoles.includes(session.user.role)) {
-      if (['admin', 'superadmin'].includes(session.user.role)) return { name: 'admin-requests' };
+      if (session.user.role === 'superadmin') return { name: 'technical' };
+      if (session.user.role === 'admin') return { name: 'admin-requests' };
       if (session.user.role === 'client') return { name: 'dashboard' };
       return { name: 'home' };
     }

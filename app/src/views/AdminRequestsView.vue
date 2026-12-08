@@ -1,10 +1,10 @@
 <template>
   <section class="page-content">
-    <header class="page-heading page-heading--split"><div><h1>{{ t('admin.title') }}</h1><p>{{ t('admin.subtitle') }}</p></div><button class="button button--primary" type="button" v-if="!loadError" @click="showCreate = !showCreate">{{ showCreate ? t('common.cancel') : t('admin.create') }} <component :is="showCreate ? PhX : PhPlus" :size="17" aria-hidden="true" /></button></header>
+    <header class="page-heading page-heading--split"><div><h1>{{ t('admin.title') }}</h1><p>{{ t('admin.subtitle') }}</p></div><button class="button button--primary" type="button" v-if="canCreate" @click="showCreate = !showCreate">{{ showCreate ? t('common.cancel') : t('admin.create') }} <component :is="showCreate ? PhX : PhPlus" :size="17" aria-hidden="true" /></button></header>
     <InlineAlert :message="errorMessage" />
     <InlineAlert v-if="notice" :message="notice" tone="success" />
 
-    <form v-if="showCreate" class="panel admin-form" @submit.prevent="createRequest">
+    <form v-if="canCreate && showCreate" class="panel admin-form" @submit.prevent="createRequest">
       <h2>{{ t('admin.create') }}</h2>
       <label class="field"><span>{{ t('fields.action') }}</span><select v-model="form.type"><option value="block_account">{{ t('admin.blockAccount') }}</option><option value="unblock_account">{{ t('admin.unblockAccount') }}</option><option value="credit_account">{{ t('admin.credit') }}</option><option value="debit_account">{{ t('admin.debit') }}</option><option value="block_client">{{ t('admin.blockClient') }}</option><option value="change_role">{{ t('admin.changeRole') }}</option></select></label>
       <label v-if="form.type.includes('account')" class="field"><span>{{ t('fields.account') }} · UUID</span><input v-model.trim="form.accountId" required /></label>
@@ -64,6 +64,7 @@ const loadingMore = ref(false);
 const creating = ref(false);
 const deciding = ref(false);
 const showCreate = ref(false);
+const canCreate = computed(() => session.user?.role === 'admin' && !loadError.value);
 const errorCode = ref('');
 const loadError = ref('');
 const notice = ref('');
@@ -107,6 +108,7 @@ function actionPayload() {
   return action;
 }
 async function createRequest() {
+  if (!canCreate.value) return;
   errorCode.value = '';
   notice.value = '';
   const action = actionPayload();
