@@ -13,6 +13,7 @@ const allowedOrigins = (originList || '').split(',').map((origin) => origin.trim
 if (!DATABASE_URL || !CHALLENGE_SECRET || !TURNSTILE_SECRET || !allowedOrigins.length) throw new Error('Database, challenge secret, Turnstile secret and allowed origins are required');
 if (process.env.DEMO_MODE !== 'true') throw new Error('Only DEMO_MODE=true is supported: recovery codes are displayed to the user');
 if (production) {
+  if (!process.env.MIGRATION_DATABASE_URL) throw new Error('A separate migration connection is required in production');
   if (!turnstileHostname || !TURNSTILE_SITE_KEY || /^[123]x0+[AB]{2}$/.test(TURNSTILE_SITE_KEY) || isTestTurnstileSecret(TURNSTILE_SECRET)) {
     throw new Error('A production hostname and non-test Turnstile site key and secret are required');
   }
@@ -31,6 +32,12 @@ if (onRender) {
   // The free web service accepts public traffic through Render's reverse proxy.
   app.set('trust proxy', 1);
   await import('./migrate.mjs');
+}
+if (production) {
+  const { rows: [runtime] } = await pool.query(
+    "SELECT has_table_privilege(current_user, 'developer_private.audit', 'SELECT') AS can_read",
+  );
+  if (runtime.can_read) throw new Error('The runtime role must not read the developer journal');
 }
 app.listen(Number(PORT || 3000), '0.0.0.0', () => console.log('ZUma Bank учебный сервер запущен'));
 const cleanup = () => cleanupExpired(pool).catch(() => console.error(JSON.stringify({ code: 'CLEANUP_FAILED' })));

@@ -46,10 +46,12 @@ export function createAdminService({
 
     async get(actorId, id) {
       return store.transaction(async (tx) => {
-        await authorize(tx, actorId, ['admin', 'superadmin']);
+        const actor = await authorize(tx, actorId, ['admin', 'superadmin']);
         const request = await tx.lockRequest(id);
         if (!request) throw new AdminError('REQUEST_NOT_FOUND', 404);
-        return expire(tx, request, actorId, clock());
+        const now = clock();
+        if (actor.role === 'superadmin') return { ...request, status: getStatus(request, now) };
+        return expire(tx, request, actorId, now);
       });
     },
 
@@ -99,6 +101,7 @@ export function createAdminService({
         await authorize(tx, actorId, ['superadmin']);
         return tx.idempotent(actorId, 'technical.action', key, action, async () => {
           const operationId = randomUUID();
+          await validateTarget(tx.client, action);
           await executeAction(tx.client, action, { operationId, actorId, technical: true });
           await tx.technicalAudit(actorId, action, operationId, clock());
           return { operationId, status: 'executed' };

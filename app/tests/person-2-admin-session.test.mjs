@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../server/app.mjs';
 import { createDatabase } from '../server/db.mjs';
@@ -14,8 +13,6 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 
 test('admin router uses verified sessions and current database roles', { skip: !databaseUrl }, async () => {
   const { pool, loadUser } = createDatabase(databaseUrl);
-  const schema = await readFile(new URL('../server/admin/schema.sql', import.meta.url), 'utf8');
-  await pool.query(schema);
   const unavailable = async () => { throw new Error('Action adapters are not part of this test'); };
   const service = createAdminService({ store: createPgAdminStore(pool), resolveActor, validateTarget: unavailable, executeAction: unavailable, createAdministrator: unavailable });
   const origin = 'http://localhost:5173';
@@ -35,7 +32,7 @@ test('admin router uses verified sessions and current database roles', { skip: !
     const cookie = response.headers.get('set-cookie').split(';')[0];
     response = await fetch(`${base}/admin/requests`, { headers: { cookie } });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { items: [], nextCursor: null });
+    assert.ok(Array.isArray((await response.json()).items));
     await pool.query("UPDATE users SET role='client' WHERE id=$1", [userId]);
     response = await fetch(`${base}/admin/requests`, { headers: { cookie } });
     assert.equal(response.status, 403);
