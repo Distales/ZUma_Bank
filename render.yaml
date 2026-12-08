@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    branch: feature/person-2-backend
+    branch: main
     autoDeployTrigger: "off"
     healthCheckPath: /healthz
     envVars:

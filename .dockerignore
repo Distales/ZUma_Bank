@@ -4,5 +4,9 @@
 **/.env
 **/.env.*
 **/dist
-Obsidian/assets
+Obsidian
+app/tests
+app/src/syllabus
+docs/*
+!docs/openapi.json
 **/~$*.docx

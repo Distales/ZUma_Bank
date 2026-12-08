@@ -77,6 +77,13 @@ function transaction(client) {
         [now, cursor, status ?? null, limit + 1]);
       return page(result.rows.map((row) => ({ ...row.data, status: row.effective_status })), limit);
     },
+    async listUsers({ limit = 25, cursor = null }) {
+      const result = await client.query(
+        'SELECT id, username, role, blocked FROM users WHERE ($1::uuid IS NULL OR id > $1) ORDER BY id LIMIT $2',
+        [cursor, limit + 1]);
+      return page(result.rows, limit);
+    },
+
     async listAudit({ limit = 25, cursor = null }) {
       const result = await client.query(
         `SELECT id, actor_id AS "actorId", action, target_id AS "targetId", created_at AS "createdAt"

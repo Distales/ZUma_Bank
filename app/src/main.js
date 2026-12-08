@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import App from './App.vue';
 import LandingView from './views/LandingView.vue';
 import { session } from './state/session.js';
-import { installI18n, t } from './i18n/index.js';
+import { t } from './i18n/index.js';
 import './styles.css';
 
 const AuthView = () => import('./views/AuthView.vue');
@@ -45,7 +45,6 @@ router.beforeEach(async (to) => {
 });
 
 const app = createApp(App);
-installI18n(app);
 app.use(router);
 watchEffect(() => {
   const key = router.currentRoute.value.meta.title;

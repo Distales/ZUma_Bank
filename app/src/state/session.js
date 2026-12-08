@@ -5,15 +5,13 @@ export const session = reactive({
   user: null,
   loading: false,
   loaded: false,
-  async load(force = false) {
-    if (this.loading) return;
-    if (this.loaded && !force) return;
+  async load() {
+    if (this.loading || this.loaded) return;
     this.loading = true;
     try {
       this.user = await apiRequest('/me');
-    } catch (error) {
-      if (error.status === 401 || error.status === 403) this.user = null;
-      else this.user = null;
+    } catch {
+      this.user = null;
     } finally {
       this.loading = false;
       this.loaded = true;
