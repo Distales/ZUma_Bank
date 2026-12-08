@@ -138,6 +138,8 @@
     "openSuccess": "Account opened"
   },
   "transfer": {
+    "pending": "The transfer was submitted. Confirm its outcome before starting another transfer.",
+    "retryPending": "Check the transfer outcome",
     "title": "New transfer",
     "subtitle": "We’ll show the fee and total debit before you confirm.",
     "ownTransfer": "Between my accounts",

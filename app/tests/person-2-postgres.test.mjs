@@ -30,14 +30,42 @@ test('registration, sessions, concurrent first accounts and recovery on PostgreS
     const upgrade = await pool.connect();
     try {
       await upgrade.query('BEGIN');
-      await upgrade.query("DELETE FROM schema_migrations WHERE version='002_kazakhstan_phone_ranges'");
-      await upgrade.query('ALTER TABLE users DROP CONSTRAINT users_phone_check');
-      await upgrade.query("ALTER TABLE users ADD CONSTRAINT users_phone_check CHECK (phone ~ '^\\+77[0-9]{9}$')");
-      await applyMigrations(upgrade, await loadMigrations(new URL('../server/migrations/', import.meta.url)));
+      const legacySchema = `legacy_${randomUUID().replaceAll('-', '')}`;
+      await upgrade.query(`CREATE SCHEMA ${legacySchema}`);
+      await upgrade.query(`SET LOCAL search_path TO ${legacySchema}`);
+      await upgrade.query('CREATE TABLE schema_migrations(version text PRIMARY KEY, checksum char(64) NOT NULL)');
+      const migrations = await loadMigrations(new URL('../server/migrations/', import.meta.url));
+      await applyMigrations(upgrade, migrations.slice(0, 1));
+      const [legacyUser, legacyAccount, legacyGrant] = Array.from({ length: 3 }, () => randomUUID());
+      await upgrade.query(
+        "INSERT INTO users(id,first_name,last_name,username,phone,password_hash) VALUES($1,'Legacy','User','legacy_test','+77010000579','unused')",
+        [legacyUser],
+      );
+      await upgrade.query(
+        "INSERT INTO accounts(id,user_id,account_number,balance_minor,is_primary) VALUES($1,$2,'LEGACY-TEST',75000000,true)",
+        [legacyAccount, legacyUser],
+      );
+      await upgrade.query(
+        "INSERT INTO initial_account_grants(id,user_id,account_id,amount_minor,created_at) VALUES($1,$2,$3,100000000,'2026-11-20T00:00:00Z')",
+        [legacyGrant, legacyUser, legacyAccount],
+      );
+      await applyMigrations(upgrade, migrations);
+      await applyMigrations(upgrade, migrations);
+      const history = await upgrade.query(
+        'SELECT amount_minor,balance_after_minor,created_at FROM account_ledger WHERE operation_id=$1', [legacyGrant],
+      );
+      assert.equal(history.rowCount, 1);
+      assert.equal(history.rows[0].amount_minor, '100000000');
+      assert.equal(history.rows[0].balance_after_minor, '100000000');
+      assert.equal(history.rows[0].created_at.toISOString(), '2026-11-20T00:00:00.000Z');
+      const current = await upgrade.query('SELECT balance_minor FROM accounts WHERE id=$1', [legacyAccount]);
+      assert.equal(current.rows[0].balance_minor, '75000000');
       const constraint = await upgrade.query("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='users'::regclass AND conname='users_phone_check'");
       assert.match(constraint.rows[0].definition, /\[067\]/);
+    } finally {
       await upgrade.query('ROLLBACK');
-    } finally { upgrade.release(); }
+      upgrade.release();
+    }
     const phone = `+77${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
     const username = `test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
     const registration = await call('/auth/register/start', { method: 'POST', body: { firstName: '<script>demo</script>', lastName: 'Student', username, phone, password: 'demo-password-123', turnstileToken } });
@@ -69,6 +97,18 @@ test('registration, sessions, concurrent first accounts and recovery on PostgreS
     assert.equal(simultaneous[0].json.balanceMinor, 0);
     const grantCount = await pool.query('SELECT count(*)::int AS count FROM initial_account_grants WHERE user_id=$1', [verified.json.id]);
     assert.equal(grantCount.rows[0].count, 1);
+    const history = await call('/transactions');
+    assert.equal(history.response.status, 200);
+    assert.equal(history.json.items.filter((entry) => entry.kind === 'opening_credit').length, 1);
+    const contact = { label: 'Test recipient', phone: '+77010000580' };
+    const saved = await call('/recipients', { method: 'POST', body: contact });
+    assert.equal(saved.response.status, 201);
+    const contactPath = `/recipients/${saved.json.id}`;
+    assert.deepEqual((await call(contactPath)).json, saved.json);
+    assert.equal((await call('/recipients?limit=1')).json.items[0].id, saved.json.id);
+    assert.equal((await call(contactPath, { method: 'PUT', body: { ...contact, label: 'Updated' } })).json.label, 'Updated');
+    assert.equal((await call(contactPath, { method: 'DELETE' })).response.status, 204);
+    assert.equal((await call(contactPath)).response.status, 404);
     const other = opened.find((x) => !x.json.isPrimary).json;
     const primary = await call(`/accounts/${other.id}/primary`, { method: 'PUT' });
     assert.equal(primary.json.isPrimary, true);
@@ -174,8 +214,8 @@ test('registration, sessions, concurrent first accounts and recovery on PostgreS
     try {
       await migrationClient.query('BEGIN');
       const migrations = await loadMigrations(new URL('../server/migrations/', import.meta.url));
-      await applyMigrations(migrationClient, [...migrations, { version: '003_test_only', checksum: 'f'.repeat(64), sql: 'CREATE TABLE test_migration_only(id integer)' }]);
-      assert.equal((await migrationClient.query("SELECT version FROM schema_migrations WHERE version='003_test_only'")).rowCount, 1);
+      await applyMigrations(migrationClient, [...migrations, { version: '999_test_only', checksum: 'f'.repeat(64), sql: 'CREATE TABLE test_migration_only(id integer)' }]);
+      assert.equal((await migrationClient.query("SELECT version FROM schema_migrations WHERE version='999_test_only'")).rowCount, 1);
       await migrationClient.query('ROLLBACK');
     } finally { migrationClient.release(); }
   } finally {
