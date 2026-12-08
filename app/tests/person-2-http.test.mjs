@@ -23,13 +23,17 @@ async function withServer(fn, verifier = async () => false, options = {}) {
 test('serves the compiled frontend, deep links and public site key on the API origin', async (t) => {
   const frontendDir = await mkdtemp(join(tmpdir(), 'zuma-frontend-'));
   t.after(() => rm(frontendDir, { recursive: true, force: true }));
-  await writeFile(join(frontendDir, 'index.html'), '<html><head></head><body>Vue</body></html>');
+  await writeFile(join(frontendDir, 'index.html'), '<html><head><link rel="canonical" href="https://zuma-bank.onrender.com/"></head><body>Vue</body></html>');
   await writeFile(join(frontendDir, 'team.html'), '<h1>Team</h1>');
   await withServer(async (base) => {
     for (const path of ['/', '/index.html', '/register', '/admin/requests']) {
       const response = await fetch(base + path);
       assert.equal(response.status, 200);
-      assert.match(await response.text(), /<meta name="zuma-turnstile-site-key" content="public-site-key">/);
+      const html = await response.text();
+      const publicHome = path === '/' || path === '/index.html';
+      assert.match(html, /<meta name="zuma-turnstile-site-key" content="public-site-key">/);
+      assert.equal(html.includes('rel="canonical"'), publicHome);
+      assert.equal(response.headers.get('x-robots-tag'), publicHome ? null : 'noindex');
     }
     assert.equal(await (await fetch(base + '/team.html')).text(), '<h1>Team</h1>');
     assert.equal((await fetch(base + '/assets/missing.webp')).status, 404);

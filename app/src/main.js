@@ -48,6 +48,6 @@ installI18n(app);
 app.use(router);
 watchEffect(() => {
   const key = router.currentRoute.value.meta.title;
-  document.title = key ? `${t(key)} · ZUma Bank` : 'ZUma Bank';
+  document.title = key ? `${t(key)} · ZUma Bank` : t('brand.siteTitle');
 });
 app.mount('#app');
