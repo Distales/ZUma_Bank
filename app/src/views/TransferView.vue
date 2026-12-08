@@ -4,7 +4,14 @@
     <InlineAlert :message="errorMessage" />
     <InlineAlert v-if="success" :message="t('transfer.success')" tone="success" />
 
-    <div v-if="loading" class="loading-panel" role="status">{{ t('common.loading') }}</div>
+    <div v-if="pendingTransfer" class="panel transfer-panel">
+      <p role="status">{{ t('transfer.pending') }}</p>
+      <p>{{ t('fields.amount') }} · {{ formatKzt(pendingTransfer.body.amountMinor, locale) }}</p>
+      <button class="button button--primary" type="button" :disabled="sending" @click="createTransfer">
+        {{ sending ? t('common.loading') : t('transfer.retryPending') }}
+      </button>
+    </div>
+    <div v-else-if="loading" class="loading-panel" role="status">{{ t('common.loading') }}</div>
     <CabinetFetchNotice v-else-if="loadError" :code="loadError" @retry="load" />
     <section v-else-if="!accounts.length" class="empty-state"><PhWallet :size="34" aria-hidden="true" /><h2>{{ t(hasBlockedAccounts ? 'errors.ACCOUNT_BLOCKED' : 'transfer.noAccounts') }}</h2><RouterLink class="button button--primary" to="/dashboard">{{ t('dashboard.title') }} <PhArrowRight :size="17" aria-hidden="true" /></RouterLink></section>
     <form v-else class="panel transfer-panel" @submit.prevent="createTransfer">
@@ -49,6 +56,7 @@ import { PhArrowRight, PhShieldCheck, PhWallet } from '@phosphor-icons/vue';
 import { loadClientAccounts } from '../utils/clientAccounts.js';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import { session } from '../state/session.js';
 
 const { t, locale } = useI18n();
 const accounts = ref([]);
@@ -68,6 +76,13 @@ const errorCode = ref('');
 const quoting = ref(false);
 const sending = ref(false);
 const success = ref(false);
+const pendingKey = `zuma:pending-transfer:${session.user.id}`;
+const pendingTransfer = ref(null);
+try {
+  pendingTransfer.value = JSON.parse(sessionStorage.getItem(pendingKey));
+} catch {
+  // Storage can be blocked. The open page can still retry using its in-memory key.
+}
 const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
 const ownTargets = computed(() => accounts.value.filter((account) => account.id !== sourceAccountId.value && account.status !== 'blocked'));
 const amountMinor = computed(() => parseKztToMinor(amount.value));
@@ -133,24 +148,44 @@ async function calculateQuote() {
   }
 }
 async function createTransfer() {
-  if (!validDraft.value || !quote.value || quoteKey.value !== currentDraftKey.value) return;
+  if (sending.value) return;
+  if (!pendingTransfer.value) {
+    if (!validDraft.value || !quote.value || quoteKey.value !== currentDraftKey.value) return;
+    pendingTransfer.value = {
+      key: crypto.randomUUID(),
+      body: { ...draftPayload(), expectedFeeMinor: quote.value.feeMinor },
+    };
+    // Persist before sending so a dropped response or page reload can replay the same operation.
+    try { sessionStorage.setItem(pendingKey, JSON.stringify(pendingTransfer.value)); } catch {}
+  }
   sending.value = true;
   errorCode.value = '';
   success.value = false;
   try {
-    const draft = draftPayload();
-    await apiRequest('/transfers', { method: 'POST', body: { ...draft, expectedFeeMinor: quote.value.feeMinor }, idempotent: true });
+    const { key, body } = pendingTransfer.value;
+    await apiRequest('/transfers', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+    clearPendingTransfer();
     quote.value = null;
     quoteKey.value = '';
     amount.value = '';
     recipientPhone.value = '';
     success.value = true;
-    await refreshAccounts();
+    // A refresh failure does not change the acknowledged outcome of the transfer.
+    await refreshAccounts().catch(() => {});
   } catch (error) {
     errorCode.value = apiErrorCode(error);
-    if (['FEE_CHANGED', 'INSUFFICIENT_FUNDS'].includes(errorCode.value)) quote.value = null;
+    if (['ACCOUNT_NOT_FOUND', 'ACCOUNT_BLOCKED', 'RECIPIENT_NOT_FOUND', 'RECIPIENT_NO_PRIMARY_ACCOUNT',
+      'INSUFFICIENT_FUNDS', 'QUOTE_CHANGED', 'VALIDATION_FAILED', 'SAME_ACCOUNT', 'SELF_PHONE_TRANSFER'].includes(errorCode.value)) {
+      clearPendingTransfer();
+      quote.value = null;
+    }
   } finally {
     sending.value = false;
   }
+}
+
+function clearPendingTransfer() {
+  pendingTransfer.value = null;
+  try { sessionStorage.removeItem(pendingKey); } catch {}
 }
 </script>

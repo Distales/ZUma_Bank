@@ -17,6 +17,7 @@ export function createApiRouter({ auth, accounts, transfers, recipients, validat
   api.get('/transactions', session, clientOnly, transfers.list);
   api.get('/recipients', session, clientOnly, recipients.list);
   api.post('/recipients', session, clientOnly, recipients.create);
+  api.get('/recipients/:recipientId', session, clientOnly, recipients.get);
   api.put('/recipients/:recipientId', session, clientOnly, recipients.update);
   api.delete('/recipients/:recipientId', session, clientOnly, recipients.remove);
   return api;
