@@ -67,6 +67,10 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
   const auth = createAuthService({ pool, challengeSecret });
   const accounts = createAccountService(pool, { recordInitialGrant });
   app.disable('x-powered-by');
+  app.use(['/api', '/account-summary'], (_req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex');
+    next();
+  });
   app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').status(200).json({ status: 'ok' }));
   app.get('/api/666', (_req, res) => {
     const index = randomInt(transmissions.length);
@@ -147,13 +151,14 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant, cha
     if (turnstileSiteKey && !/^[A-Za-z0-9_-]+$/.test(turnstileSiteKey)) throw new Error('Invalid Turnstile site key');
     const publicConfig = `<meta name="zuma-turnstile-site-key" content="${turnstileSiteKey}">`;
     const entryHtml = readFileSync(entryPath, 'utf8').replace('</head>', publicConfig + '</head>');
+    const privateEntryHtml = entryHtml.replace(/\s*<link[^>]+rel="canonical"[^>]*>/, '');
     const sendEntry = (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(entryHtml);
     app.get(['/', '/index.html'], sendEntry);
     app.get('/666', (_req, res) => res.sendFile(join(frontendDir, '666', 'index.html')));
     app.use(express.static(frontendDir, { index: false, redirect: false }));
     app.get('/{*page}', (req, res, next) => {
       if (!req.accepts('html') || req.path.includes('.') || /^\/(?:api|assets|learning|ui|666)(?:\/|$)/.test(req.path)) return next();
-      return sendEntry(req, res);
+      return res.set('X-Robots-Tag', 'noindex').type('html').send(privateEntryHtml);
     });
   }
   app.use((err, req, res, next) => {
