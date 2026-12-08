@@ -138,7 +138,11 @@ export function createTransferService(pool) {
         target = byId.get(target.id);
         if (!source || !target) fail('ACCOUNT_NOT_FOUND', 404);
         if (source.status !== 'active' || target.status !== 'active') fail('ACCOUNT_BLOCKED', 409);
-        if (draft.target.type === 'phone' && !target.is_primary) fail('QUOTE_CHANGED', 409);
+        if (draft.target.type === 'phone') {
+          const owner = await client.query('SELECT role,blocked FROM users WHERE id=$1', [target.user_id]);
+          if (owner.rows[0]?.role !== 'client' || owner.rows[0].blocked) fail('RECIPIENT_NOT_FOUND', 404);
+          if (!target.is_primary) fail('QUOTE_CHANGED', 409);
+        }
         const id = randomUUID();
         const updatedSource = await client.query(
           'UPDATE accounts SET balance_minor=balance_minor-$2 WHERE id=$1 AND balance_minor >= $2 RETURNING balance_minor',
