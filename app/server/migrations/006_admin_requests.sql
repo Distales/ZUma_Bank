@@ -1,5 +1,4 @@
--- Apply through the shared migration runner. Actor UUIDs refer to the shared
--- user model through resolveActor; add FKs when that schema is integrated.
+-- Administrative decisions and their audit entries share the bank transaction.
 CREATE SCHEMA IF NOT EXISTS admin_module;
 CREATE TABLE IF NOT EXISTS admin_module.requests (
   id uuid PRIMARY KEY,
@@ -8,13 +7,13 @@ CREATE TABLE IF NOT EXISTS admin_module.requests (
 );
 CREATE TABLE IF NOT EXISTS admin_module.audit (
   id uuid PRIMARY KEY,
-  actor_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES users(id),
   action text NOT NULL,
   target_id uuid NOT NULL,
   created_at timestamptz NOT NULL
 );
 CREATE TABLE IF NOT EXISTS admin_module.idempotency (
-  actor_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES users(id),
   scope text NOT NULL,
   key uuid NOT NULL,
   input jsonb NOT NULL,
@@ -24,7 +23,7 @@ CREATE TABLE IF NOT EXISTS admin_module.idempotency (
 CREATE SCHEMA IF NOT EXISTS developer_private;
 CREATE TABLE IF NOT EXISTS developer_private.audit (
   id uuid PRIMARY KEY,
-  actor_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES users(id),
   action jsonb NOT NULL,
   operation_id uuid NOT NULL UNIQUE,
   created_at timestamptz NOT NULL

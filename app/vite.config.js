@@ -21,8 +21,9 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': api,
         '/account-summary': api,
+        '/learning/bootstrap.min.css': api,
       },
     },
-    preview: { proxy: { '/api/666': api } },
+    preview: { proxy: { '/api': api, '/learning/bootstrap.min.css': api } },
   };
 });

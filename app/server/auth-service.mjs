@@ -12,6 +12,13 @@ const publicUser = (u) => ({ id: u.id, firstName: u.first_name, lastName: u.last
 const passwordValid = (p) => typeof p === 'string' && Array.from(p).length >= 8 && Buffer.byteLength(p) <= 72;
 const phoneValid = (p) => typeof p === 'string' && /^\+7[067]\d{9}$/.test(p);
 
+export function validRegistrationIdentity(input) {
+  const validName = value => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 80;
+  return validName(input?.firstName) && validName(input?.lastName) &&
+    typeof input.username === 'string' && /^[A-Za-z0-9_]{3,64}$/.test(input.username) &&
+    phoneValid(input.phone) && passwordValid(input.password);
+}
+
 export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) {
   async function issueSession(client, userId) {
     const token = newSessionToken();
@@ -23,12 +30,12 @@ export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) 
     if (!phoneValid(input.phone)) fail('VALIDATION_FAILED');
     let passwordHash = null;
     if (purpose === 'registration') {
-      if (!input.firstName?.trim() || input.firstName.trim().length > 80 || !input.lastName?.trim() || input.lastName.trim().length > 80 || !/^[A-Za-z0-9_]{3,64}$/.test(input.username ?? '') || !passwordValid(input.password)) fail('VALIDATION_FAILED');
+      if (!validRegistrationIdentity(input)) fail('VALIDATION_FAILED');
       const exists = await pool.query('SELECT 1 FROM users WHERE lower(username)=lower($1) OR phone=$2', [input.username, input.phone]);
       if (exists.rowCount) fail('IDENTIFIER_UNAVAILABLE', 409);
       passwordHash = await bcrypt.hash(input.password, 12);
     }
-    const user = purpose === 'password_reset' ? await pool.query('SELECT id FROM users WHERE phone=$1 AND NOT blocked', [input.phone]) : null;
+    const user = purpose === 'password_reset' ? await pool.query("SELECT id FROM users WHERE phone=$1 AND role='client' AND NOT blocked", [input.phone]) : null;
     const id = randomUUID();
     const code = newDemoCode();
     const result = await pool.query(`INSERT INTO auth_challenges
@@ -88,7 +95,7 @@ export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) 
       if (!passwordValid(newPassword)) fail('VALIDATION_FAILED');
       const hash = await bcrypt.hash(newPassword, 12);
       return consumeChallenge(challengeId, code, 'password_reset', async (client, row) => {
-        const changed = await client.query('UPDATE users SET password_hash=$1 WHERE id=$2 AND NOT blocked RETURNING id', [hash, row.user_id]);
+        const changed = await client.query("UPDATE users SET password_hash=$1 WHERE id=$2 AND role='client' AND NOT blocked RETURNING id", [hash, row.user_id]);
         if (!changed.rowCount) fail('INVALID_CODE');
         await client.query('DELETE FROM sessions WHERE user_id=$1', [row.user_id]);
         await client.query("UPDATE auth_challenges SET used_at=now() WHERE user_id=$1 AND purpose='password_reset' AND used_at IS NULL", [row.user_id]);

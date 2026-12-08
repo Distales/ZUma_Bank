@@ -4,6 +4,7 @@ import express from 'express';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { AdminError } from './errors.mjs';
+import { ServiceError } from '../auth-service.mjs';
 import { requestToJson } from './service.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../../docs/openapi.json', import.meta.url)));
@@ -91,7 +92,7 @@ export function createAdminRouter({ service, allowedOrigins }) {
       NOT_PENDING: 409, ALREADY_REVIEWED: 409, REASON_REQUIRED: 422, INVALID_DECISION: 422,
     };
     const badBody = error.type === 'entity.parse.failed' || error.type === 'entity.too.large';
-    const status = error instanceof AdminError ? error.status : policyStatus[error.code];
+    const status = (error instanceof AdminError || error instanceof ServiceError) ? error.status : policyStatus[error.code];
     res.status(badBody ? 422 : status ?? 500).json({
       error: {
         code: badBody ? 'VALIDATION_FAILED' : status ? error.code : 'INTERNAL_ERROR',
