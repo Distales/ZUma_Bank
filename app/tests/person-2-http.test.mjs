@@ -47,7 +47,7 @@ test('implemented client APIs require a session and unknown routes return JSON e
     for (const [path, status, code] of [
       ['/api/v1/transactions', 401, 'SESSION_REQUIRED'],
       ['/api/v1/recipients', 401, 'SESSION_REQUIRED'],
-      ['/api/v1/admin/requests', 501, 'FEATURE_UNAVAILABLE'],
+      ['/api/v1/admin/requests', 401, 'SESSION_REQUIRED'],
       ['/api/v1/unknown', 404, 'ENDPOINT_NOT_FOUND'],
     ]) {
       const response = await fetch(base + path);

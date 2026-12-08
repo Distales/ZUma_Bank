@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title data-copy="accessTitle">JWT и Bootstrap · ZUma Bank</title>
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="stylesheet" href="/learning/bootstrap.min.css" />
+    <link rel="stylesheet" href="/learning/learning.css" />
+    <link rel="stylesheet" href="/learning/access.css" />
+    <link rel="stylesheet" href="/ui/preferences.css" />
+    <script src="/ui/preferences.js"></script>
+    <script type="module" src="/learning/access.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" data-copy="skip" href="#main-content">К содержимому</a>
+    <header class="lab-header">
+      <a class="lab-brand" href="/" data-label="home"><strong>ZU<span>ma</span></strong> Bank</a>
+      <zuma-preferences></zuma-preferences>
+    </header>
+    <main class="container lab-main" id="main-content">
+      <nav class="lab-nav mb-4" data-label="nav" aria-label="Учебные страницы">
+        <a data-copy="team" href="/team.html">Команда</a>
+        <a data-copy="goals" href="/learning/goals.html">Цели</a>
+        <a data-copy="validators" href="/learning/validators.html">Проверка форм</a>
+        <a data-copy="accessNav" href="/learning/access.html" aria-current="page">JWT</a>
+      </nav>
+      <div class="row g-4 g-lg-5 align-items-start">
+        <header class="col-12 col-lg-5 pt-lg-4">
+          <h1 data-copy="accessHeading">Доступ по JWT</h1>
+          <p class="lab-description" data-copy="accessLead">Получите учебный токен на две минуты и предъявите его серверу. Сервер проверит подпись и срок действия без поиска сессии в базе.</p>
+        </header>
+        <section class="col-12 col-lg-7" aria-labelledby="demo-title">
+          <div class="card access-card">
+            <div class="card-body p-3 p-sm-4">
+              <h2 id="demo-title" class="mb-4" data-copy="accessPanel">Учебный токен</h2>
+              <label for="jwt-token" class="form-label" data-copy="accessLabel">JWT учебного профиля</label>
+              <textarea id="jwt-token" class="form-control mb-3 font-monospace" rows="4" readonly spellcheck="false"></textarea>
+              <div class="d-grid gap-2 d-sm-flex">
+                <button id="jwt-issue" type="button" class="btn btn-primary" data-copy="accessIssue">Получить токен</button>
+                <button id="jwt-check" type="button" class="btn btn-outline-secondary" data-copy="accessCheck">Проверить доступ</button>
+              </div>
+              <p id="jwt-result" class="access-result mt-3 mb-0" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="lab-footer"><span data-copy="project">Учебный проект</span></footer>
+  </body>
+</html>

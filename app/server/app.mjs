@@ -1,4 +1,5 @@
 import express from 'express';
+import helmet from 'helmet';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import { createAccountService } from './account-service.mjs';
 import { createTransferService, recordInitialGrant } from './transfer-service.mjs';
 import { createRecipientService } from './recipient-service.mjs';
 import { createRatesService } from './rates-service.mjs';
+import { createBankAdminRouter } from './admin-adapters.mjs';
 import { createNotificationService } from './notification-service.mjs';
 import { isAllowedOrigin, verifyTurnstile } from './security.mjs';
 import { createAuthController } from './controllers/auth-controller.mjs';
@@ -17,6 +19,7 @@ import { createAccountController } from './controllers/account-controller.mjs';
 import { createTransferController } from './controllers/transfer-controller.mjs';
 import { createRecipientController } from './controllers/recipient-controller.mjs';
 import { createApiRouter } from './routes/api.mjs';
+import { createLearningJwtRouter } from './routes/learning-jwt.mjs';
 
 const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url)));
 const declaredRoutes = Object.entries(spec.paths).map(([path, operations]) => ({
@@ -67,7 +70,7 @@ const transmissions = [
   { title: 'ПОСЛЕДНИЙ СИГНАЛ', message: 'У этого сообщения нет отправителя. Ответ уже напечатан твоими пальцами.' },
 ];
 
-export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: recordGrant = recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, ratesFetcher, frontendDir = defaultFrontendDir }) {
+export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: recordGrant = recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, ratesFetcher, jwtClock, frontendDir = defaultFrontendDir }) {
   if (Buffer.byteLength(challengeSecret ?? '') < 32 || !turnstileSecret || !allowedOrigins?.length) throw new Error('Security configuration missing');
   const app = express();
   const auth = createAuthService({ pool, challengeSecret });
@@ -76,7 +79,11 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
   const recipients = createRecipientService(pool);
   const getRates = createRatesService(ratesFetcher);
   const pollNotifications = createNotificationService(pool);
-  app.disable('x-powered-by');
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    strictTransportSecurity: secureCookies ? undefined : false,
+    crossOriginResourcePolicy: false,
+  }));
   app.use(['/api', '/account-summary'], (_req, res, next) => {
     res.set('X-Robots-Tag', 'noindex');
     next();
@@ -135,6 +142,11 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
   const authController = createAuthController({ auth, loadUser, getToken: token, cookieOptions });
   const accountController = createAccountController(accounts);
   const api = createApiRouter({ auth: authController, accounts: accountController, transfers: createTransferController(transfers), recipients: createRecipientController(recipients), validate, rateLimit, turnstile, session, clientOnly });
+  app.use('/api/learning/jwt', createLearningJwtRouter(jwtClock));
+  app.get('/learning/bootstrap.min.css', (_req, res) => {
+    const path = fileURLToPath(new URL('../node_modules/bootstrap/dist/css/bootstrap.min.css', import.meta.url));
+    res.sendFile(path, { maxAge: '1d' });
+  });
   app.get('/api/v1/rates', async (_req, res) => res.json(await getRates()));
   app.get('/api/v1/notifications', session, clientOnly, async (req, res) => {
     const controller = new AbortController();
@@ -154,15 +166,14 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
     }
   });
   app.use('/api/v1', api);
-  if (adminRouter) {
-    // The module's router expects paths beginning /admin or /technical and
-    // verifies permissions again in its own transaction. Do not mount it on
-    // unrelated API paths because its authorization middleware covers all paths.
-    app.use('/api/v1', (req, res, next) => {
-      if (!/^\/(admin|technical)(\/|$)/.test(req.path)) return next();
-      return session(req, res, (error) => error ? next(error) : adminRouter(req, res, next));
-    });
-  }
+  const staffApi = adminRouter ?? createBankAdminRouter({ pool, allowedOrigins });
+  // The module's router expects paths beginning /admin or /technical and
+  // verifies permissions again in its own transaction. Do not mount it on
+  // unrelated API paths because its authorization middleware covers all paths.
+  app.use('/api/v1', (req, res, next) => {
+    if (!/^\/(admin|technical)(\/|$)/.test(req.path)) return next();
+    return session(req, res, (error) => error ? next(error) : staffApi(req, res, next));
+  });
   app.get('/account-summary', session, clientOnly, accountController.summary);
   app.use('/api/v1', (req, res) => {
     const unavailable = declaredRoutes.some(({ pattern, methods }) =>
