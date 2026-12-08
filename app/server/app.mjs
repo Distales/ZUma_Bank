@@ -9,6 +9,8 @@ import { createAuthService, ServiceError } from './auth-service.mjs';
 import { createAccountService } from './account-service.mjs';
 import { createTransferService, recordInitialGrant } from './transfer-service.mjs';
 import { createRecipientService } from './recipient-service.mjs';
+import { createRatesService } from './rates-service.mjs';
+import { createNotificationService } from './notification-service.mjs';
 import { isAllowedOrigin, verifyTurnstile } from './security.mjs';
 import { createAuthController } from './controllers/auth-controller.mjs';
 import { createAccountController } from './controllers/account-controller.mjs';
@@ -65,13 +67,15 @@ const transmissions = [
   { title: 'ПОСЛЕДНИЙ СИГНАЛ', message: 'У этого сообщения нет отправителя. Ответ уже напечатан твоими пальцами.' },
 ];
 
-export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: recordGrant = recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, frontendDir = defaultFrontendDir }) {
+export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: recordGrant = recordInitialGrant, challengeSecret, turnstileSecret, allowedOrigins, secureCookies = true, turnstileHostname, turnstileSiteKey = '', turnstileVerifier = verifyTurnstile, ratesFetcher, frontendDir = defaultFrontendDir }) {
   if (Buffer.byteLength(challengeSecret ?? '') < 32 || !turnstileSecret || !allowedOrigins?.length) throw new Error('Security configuration missing');
   const app = express();
   const auth = createAuthService({ pool, challengeSecret });
   const accounts = createAccountService(pool, { recordInitialGrant: recordGrant });
   const transfers = createTransferService(pool);
   const recipients = createRecipientService(pool);
+  const getRates = createRatesService(ratesFetcher);
+  const pollNotifications = createNotificationService(pool);
   app.disable('x-powered-by');
   app.use(['/api', '/account-summary'], (_req, res, next) => {
     res.set('X-Robots-Tag', 'noindex');
@@ -131,6 +135,24 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
   const authController = createAuthController({ auth, loadUser, getToken: token, cookieOptions });
   const accountController = createAccountController(accounts);
   const api = createApiRouter({ auth: authController, accounts: accountController, transfers: createTransferController(transfers), recipients: createRecipientController(recipients), validate, rateLimit, turnstile, session, clientOnly });
+  app.get('/api/v1/rates', async (_req, res) => res.json(await getRates()));
+  app.get('/api/v1/notifications', session, clientOnly, async (req, res) => {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    res.once('close', cancel);
+    try {
+      const page = await pollNotifications(req.user.id, req.query, controller.signal);
+      // A session revoked while the request was waiting cannot receive its events.
+      const current = await auth.authenticate(token(req));
+      if (!current) throw new ServiceError('SESSION_REQUIRED', 401);
+      if (current.role !== 'client') throw new ServiceError('FORBIDDEN', 403);
+      if (!controller.signal.aborted) res.json(page);
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      res.off('close', cancel);
+    }
+  });
   app.use('/api/v1', api);
   if (adminRouter) {
     // The module's router expects paths beginning /admin or /technical and
