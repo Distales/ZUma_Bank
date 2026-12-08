@@ -149,6 +149,39 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 3);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM admin_module.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 0);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM account_ledger WHERE account_id=$1', [accountId])).rows[0].count, 3);
+  assert.equal((await call('/technical/users', null, { expect: 401 })).error.code, 'SESSION_REQUIRED');
+  assert.equal((await call('/technical/users', actor, { expect: 403 })).error.code, 'FORBIDDEN');
+  assert.equal((await call('/technical/users', customer, { expect: 403 })).error.code, 'FORBIDDEN');
   await approve(await submit({ type: 'block_client', userId: customer.id, reason: 'QA client block' }));
   assert.equal((await call('/accounts', customer, { expect: 401 })).error.code, 'SESSION_REQUIRED');
+
+  const invalidPage = await call('/technical/users?limit=0', superadmin, { expect: 422 });
+  assert.equal(invalidPage.error.code, 'VALIDATION_FAILED');
+  const directory = new Map();
+  let cursor;
+  let pages = 0;
+  do {
+    const query = new URLSearchParams({ limit: '2' });
+    if (cursor) query.set('cursor', cursor);
+    const page = await call('/technical/users?' + query, superadmin);
+    assert.ok(page.items.length <= 2);
+    for (const user of page.items) {
+      assert.equal(directory.has(user.id), false);
+      assert.deepEqual(Object.keys(user).sort(), ['blocked', 'id', 'role', 'username']);
+      assert.ok(user.username);
+      directory.set(user.id, user);
+    }
+    cursor = page.nextCursor;
+    pages += 1;
+    assert.ok(pages <= 100, 'cursor must advance');
+  } while (cursor);
+  assert.ok(pages > 1);
+  assert.deepEqual(directory.get(superadmin.id), {
+    id: superadmin.id, username: developerInput.username, role: 'superadmin', blocked: false,
+  });
+  assert.equal(directory.get(created.id)?.username, newAdmin.username);
+  assert.equal(directory.get(customer.id)?.role, 'client');
+  assert.equal(directory.get(customer.id)?.blocked, true);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1 AND action->>'type'='list_users'", [superadmin.id])).rows[0].count, pages);
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM admin_module.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 0);
 });

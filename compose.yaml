@@ -14,6 +14,7 @@ services:
       retries: 20
   server:
     build: .
+    command: ["sh", "-c", "npm run migrate && exec npm run server"]
     depends_on:
       db:
         condition: service_healthy
@@ -22,6 +23,7 @@ services:
       DEMO_MODE: "true"
       CHALLENGE_SECRET: ${CHALLENGE_SECRET:?Set CHALLENGE_SECRET in .env}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?Set TURNSTILE_SECRET in .env}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_HOSTNAME: ${TURNSTILE_HOSTNAME:-localhost}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       PORT: 3000

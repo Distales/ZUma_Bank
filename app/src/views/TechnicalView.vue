@@ -4,6 +4,7 @@
     <div class="technical-note"><PhShieldCheck :size="19" aria-hidden="true" /> {{ t('technical.notice') }}</div>
     <InlineAlert :message="errorMessage" />
     <InlineAlert v-if="notice" :message="notice" tone="success" />
+    <TechnicalUserList :revision="usersRevision" />
     <section class="panel technical-panel">
       <div class="section-heading"><div><h2>{{ t('technical.createAdmin') }}</h2><p>{{ t('technical.adminDescription') }}</p></div><PhUserPlus :size="24" aria-hidden="true" /></div>
       <form class="form-grid" @submit.prevent="createAdmin">
@@ -37,9 +38,11 @@ import { useI18n } from '../i18n/index.js';
 import { formatPhoneInput, parseKztToMinor } from '../utils/format.js';
 import { PhArrowRight, PhShieldCheck, PhUserPlus, PhWrench } from '@phosphor-icons/vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import TechnicalUserList from '../components/TechnicalUserList.vue';
 
 const { t } = useI18n();
 const busy = ref(false);
+const usersRevision = ref(0);
 const notice = ref('');
 const errorCode = ref('');
 const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
@@ -55,7 +58,12 @@ async function perform(actionFn, successKey) {
   finally { busy.value = false; }
 }
 function createAdmin() {
-  return perform(() => apiRequest('/technical/admins', { method: 'POST', body: { ...admin.value, phone: formatPhoneInput(admin.value.phone) }, idempotent: true }), 'technical.created');
+  return perform(async () => {
+    await apiRequest('/technical/admins', {
+      method: 'POST', body: { ...admin.value, phone: formatPhoneInput(admin.value.phone) }, idempotent: true,
+    });
+    usersRevision.value += 1;
+  }, 'technical.created');
 }
 function runAction() {
   const payload = { type: action.value.type, reason: action.value.reason.trim() };
@@ -64,6 +72,9 @@ function runAction() {
   if (['block_client', 'change_role'].includes(action.value.type)) payload.userId = action.value.userId.trim();
   if (action.value.type === 'change_role') payload.newRole = action.value.newRole;
   if ((['credit_account', 'debit_account'].includes(action.value.type)) && !payload.amountMinor) { errorCode.value = 'VALIDATION_FAILED'; return; }
-  return perform(() => apiRequest('/technical/actions', { method: 'POST', body: payload, idempotent: true }), 'technical.executed');
+  return perform(async () => {
+    await apiRequest('/technical/actions', { method: 'POST', body: payload, idempotent: true });
+    if (payload.userId) usersRevision.value += 1;
+  }, 'technical.executed');
 }
 </script>

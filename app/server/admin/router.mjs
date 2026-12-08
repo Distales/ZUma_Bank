@@ -77,6 +77,9 @@ export function createAdminRouter({ service, allowedOrigins }) {
   router.get('/admin/audit', async (req, res) => {
     res.json(await service.audit(req.user.id, options(req)));
   });
+  router.get('/technical/users', async (req, res) => {
+    res.json(await service.listUsers(req.user.id, options(req)));
+  });
   router.post('/technical/actions', async (req, res) => {
     validate(actionValid, req.body);
     res.json(await service.technical(req.user.id, req.body, key(req)));

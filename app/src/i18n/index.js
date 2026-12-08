@@ -23,8 +23,3 @@ export function useI18n() {
     t,
   };
 }
-
-export function installI18n(app) {
-  app.config.globalProperties.$t = t;
-  app.config.globalProperties.$locale = computed(() => preferences.locale);
-}

@@ -96,6 +96,15 @@ export function createAdminService({
       });
     },
 
+    async listUsers(actorId, options) {
+      return store.transaction(async (tx) => {
+        await authorize(tx, actorId, ['superadmin']);
+        const result = await tx.listUsers(options);
+        await tx.technicalAudit(actorId, { type: 'list_users' }, randomUUID(), clock());
+        return result;
+      });
+    },
+
     async technical(actorId, action, key) {
       return store.transaction(async (tx) => {
         await authorize(tx, actorId, ['superadmin']);

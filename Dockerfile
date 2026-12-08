@@ -13,7 +13,6 @@ COPY app/package*.json ./app/
 COPY --from=frontend /workspace/app/dist ./app/dist
 COPY --from=frontend /workspace/app/node_modules ./app/node_modules
 COPY app/server ./app/server
-COPY app/tests ./app/tests
 COPY docs/openapi.json ./docs/openapi.json
 WORKDIR /workspace/app
 USER node

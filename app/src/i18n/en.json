@@ -232,6 +232,11 @@
   "technical": {
     "title": "Technical tools",
     "subtitle": "Available to the technical superadmin only.",
+    "usersTitle": "Users",
+    "refreshUsers": "Refresh",
+    "noUsers": "No users yet.",
+    "userActive": "Active",
+    "userBlocked": "Blocked",
     "createAdmin": "Create administrator",
     "runAction": "Run technical action",
     "notice": "Technical actions are recorded separately. The private technical log is not available in this interface.",

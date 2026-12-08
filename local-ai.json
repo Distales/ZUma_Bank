@@ -1,8 +1,0 @@
-{
-  "base_url": "http://127.0.0.1:1234/v1",
-  "model": "local-coder",
-  "context_tokens": 8192,
-  "max_output_tokens": 1536,
-  "temperature": 0.2,
-  "timeout_seconds": 180
-}
