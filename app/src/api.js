@@ -17,7 +17,7 @@ function createRequestIdempotencyKey() {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { method = 'GET', body, idempotent = false, headers = {}, signal } = options;
+  const { method = 'GET', body, rawBody, idempotent = false, headers = {}, signal } = options;
   const requestHeaders = { Accept: 'application/json', ...headers };
   if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
   if (idempotent) requestHeaders['Idempotency-Key'] = createRequestIdempotencyKey();
@@ -28,7 +28,7 @@ export async function apiRequest(path, options = {}) {
       method,
       credentials: 'same-origin',
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
     });
   } catch (error) {

@@ -31,6 +31,10 @@
     },
     {
       "name": "Syllabus"
+    },
+    {
+      "name": "Products",
+      "description": "Учебные кредиты, ипотека и депозиты"
     }
   ],
   "paths": {
@@ -2401,7 +2405,7 @@
         ],
         "operationId": "createAdminRequest",
         "summary": "Создать заявку на административное действие",
-        "description": "Инициатор берётся из сессии. Для изменения суммы или действия создать новую заявку, голоса к новой заявке не переходят.",
+        "description": "Инициатор берётся из сессии. Смену ролей выполняет Суперадмин через /technical/actions.",
         "x-owner": 4,
         "x-roles": [
           "admin"
@@ -3416,7 +3420,7 @@
         ],
         "operationId": "executeTechnicalAction",
         "summary": "Выполнить служебное вмешательство",
-        "description": "Обход голосования только для Суперадмина. Сохранять технический аудит и предметную запись операции в одной транзакции. Технический журнал читается через отдельный серверный инструмент разработчиков.",
+        "description": "Единоличные служебные действия Суперадмина. История сохраняется, технический аудит доступен в /technical/audit.",
         "x-owner": 4,
         "x-roles": [
           "superadmin"
@@ -3436,7 +3440,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminAction"
+                "$ref": "#/components/schemas/TechnicalAction"
               },
               "example": {
                 "type": "block_account",
@@ -3712,6 +3716,14 @@
               "maximum": 20,
               "default": 20
             }
+          },
+          {
+            "name": "readThrough",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
           }
         ],
         "responses": {
@@ -3746,38 +3758,50 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "senderName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "amountMinor": {
+                            "$ref": "#/components/schemas/PositiveMoneyMinor"
+                          },
+                          "currency": {
+                            "const": "KZT"
                           }
                         },
                         "required": [
                           "id",
                           "type",
                           "operationId",
-                          "createdAt"
+                          "createdAt",
+                          "senderName",
+                          "amountMinor",
+                          "currency"
                         ]
                       }
                     },
                     "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "readThrough": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    },
+                    "latestCursor": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
                     }
                   },
                   "required": [
                     "items",
-                    "nextCursor"
+                    "nextCursor",
+                    "readThrough",
+                    "latestCursor"
                   ]
-                },
-                "example": {
-                  "items": [
-                    {
-                      "id": "00000000-0000-4000-8000-000000000070",
-                      "type": "transfer_received",
-                      "operationId": "00000000-0000-4000-8000-000000000020",
-                      "createdAt": "2026-11-10T10:00:00Z"
-                    }
-                  ],
-                  "nextCursor": "demo-next"
                 }
               }
             }
@@ -3858,6 +3882,1181 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "findUserAccounts",
+        "summary": "Найти пользователя и его счета",
+        "x-roles": [
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserAccounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/technical/audit": {
+      "get": {
+        "tags": [
+          "Technical"
+        ],
+        "operationId": "listDeveloperAudit",
+        "summary": "Читать технический журнал",
+        "x-roles": [
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TechnicalAuditEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "markNotificationsRead",
+        "summary": "Отметить уведомления прочитанными",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "throughCursor": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,18})$"
+                  }
+                },
+                "required": [
+                  "throughCursor"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "readThrough": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]{0,18})$"
+                    }
+                  },
+                  "required": [
+                    "readThrough"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals": {
+      "get": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "listGoals",
+        "summary": "Прочитать свои цели",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Goal"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "createGoal",
+        "summary": "Добавить цель",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals/{id}": {
+      "patch": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "markGoal",
+        "summary": "Изменить отметку цели",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "completed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "completed"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Syllabus"
+        ],
+        "operationId": "deleteGoal",
+        "summary": "Удалить цель",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешный ответ"
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/avatar": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "getAvatar",
+        "summary": "Прочитать свою аватарку",
+        "x-roles": [
+          "client",
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Аватарка отсутствует"
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "putAvatar",
+        "summary": "Заменить свою аватарку",
+        "x-roles": [
+          "client",
+          "admin",
+          "superadmin"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешный ответ"
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "PNG 192×192 до 256 КиБ.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/catalog": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "listProductCatalog",
+        "summary": "Учебные продукты и ставки",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "credit",
+                              "mortgage",
+                              "deposit"
+                            ]
+                          },
+                          "minAmountMinor": {
+                            "$ref": "#/components/schemas/PositiveMoneyMinor"
+                          },
+                          "maxAmountMinor": {
+                            "$ref": "#/components/schemas/PositiveMoneyMinor"
+                          },
+                          "minPrincipalMinor": {
+                            "$ref": "#/components/schemas/PositiveMoneyMinor"
+                          },
+                          "minDownPaymentBps": {
+                            "type": "integer"
+                          },
+                          "minTermMonths": {
+                            "type": "integer"
+                          },
+                          "maxTermMonths": {
+                            "type": "integer"
+                          },
+                          "repaymentMethods": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "annuity",
+                                "equal-principal"
+                              ]
+                            }
+                          },
+                          "publishedRateBps": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "publishedEffectiveBps": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "source": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bank": {
+                                "type": "string"
+                              },
+                              "product": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "checkedOn": {
+                                "type": "string",
+                                "format": "date"
+                              }
+                            },
+                            "required": [
+                              "bank",
+                              "product",
+                              "url",
+                              "checkedOn"
+                            ]
+                          },
+                          "rates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "termMonths": {
+                                  "type": "integer"
+                                },
+                                "nominalBps": {
+                                  "type": "integer"
+                                },
+                                "effectiveBps": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "termMonths",
+                                "nominalBps",
+                                "effectiveBps"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "minAmountMinor",
+                          "maxAmountMinor",
+                          "source"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/quote": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "quoteProduct",
+        "summary": "Рассчитать график платежей или вклад",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductQuote"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/applications": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "listProductApplications",
+        "summary": "Прочитать учебные заявки",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProductApplication"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "saveProductApplication",
+        "summary": "Сохранить учебную заявку",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductApplication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/applications/{id}": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "getProductApplication",
+        "summary": "Открыть свою учебную заявку",
+        "x-roles": [
+          "client"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductApplication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужна сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -4028,7 +5227,7 @@
               },
               "phone": {
                 "type": "string",
-                "pattern": "^\\+7[0-9]{10}$",
+                "pattern": "^\\+7[67][0-9]{9}$",
                 "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
                 "example": "+77010000001"
               }
@@ -4201,6 +5400,57 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "incoming",
+                  "outgoing",
+                  "own_account",
+                  "credit",
+                  "debit"
+                ]
+              },
+              "senderName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "recipientName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceAccountLast4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "targetAccountLast4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "feeMinor": {
+                "$ref": "#/components/schemas/MoneyMinor"
+              }
+            },
+            "required": [
+              "direction",
+              "senderName",
+              "recipientName",
+              "sourceAccountLast4",
+              "targetAccountLast4",
+              "feeMinor"
+            ]
           }
         },
         "required": [
@@ -4228,7 +5478,7 @@
           },
           "phone": {
             "type": "string",
-            "pattern": "^\\+7[0-9]{10}$",
+            "pattern": "^\\+7[67][0-9]{9}$",
             "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
             "example": "+77010000001"
           }
@@ -4458,6 +5708,12 @@
           "decidedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reviewerUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4508,6 +5764,25 @@
                 "type": "null"
               }
             ]
+          },
+          "initiatorUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -4543,6 +5818,53 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "actorUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "account",
+              "user",
+              "request"
+            ]
+          },
+          "targetUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "approved",
+              "executed",
+              "rejected",
+              "expired"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -4608,7 +5930,7 @@
           },
           "phone": {
             "type": "string",
-            "pattern": "^\\+7[067][0-9]{9}$",
+            "pattern": "^\\+7[67][0-9]{9}$",
             "description": "Учебная проверка диапазонов +70, +76, +77; она не подтверждает существование номера и владение им. Общие диапазоны требуют отдельного согласования.",
             "example": "+77010000001"
           },
@@ -4763,7 +6085,7 @@
           },
           "phone": {
             "type": "string",
-            "pattern": "^\\+7[0-9]{10}$",
+            "pattern": "^\\+7[67][0-9]{9}$",
             "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
             "example": "+77010000001"
           },
@@ -4804,6 +6126,565 @@
           "currency",
           "units",
           "rateKzt"
+        ]
+      },
+      "TechnicalAction": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AdminAction"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "delete_account"
+              },
+              "accountId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "accountId",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "delete_user"
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "userId",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "StaffUserAccounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "client",
+              "admin",
+              "superadmin"
+            ]
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountNumber": {
+                  "type": "string"
+                },
+                "currency": {
+                  "const": "KZT"
+                },
+                "balanceMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "isPrimary": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "blocked",
+                    "closed"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "accountNumber",
+                "currency",
+                "balanceMinor",
+                "isPrimary",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "role",
+          "blocked",
+          "accounts"
+        ]
+      },
+      "TechnicalAuditEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "targetType": {
+            "enum": [
+              "account",
+              "user",
+              null
+            ]
+          },
+          "targetUsername": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "const": "executed"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "actorUsername",
+          "action",
+          "targetId",
+          "targetType",
+          "targetUsername",
+          "createdAt",
+          "outcome",
+          "reason",
+          "operationId"
+        ]
+      },
+      "Goal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "completed"
+        ]
+      },
+      "ProductTerms": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "credit",
+              "mortgage",
+              "deposit"
+            ]
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "termMonths": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "repaymentMethod": {
+            "type": "string",
+            "enum": [
+              "annuity",
+              "equal-principal"
+            ]
+          },
+          "downPaymentMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          }
+        },
+        "required": [
+          "kind",
+          "amountMinor",
+          "termMonths"
+        ]
+      },
+      "ProductQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "rate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "nominalBps": {
+                "type": "integer"
+              },
+              "publishedRateBps": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "publishedEffectiveBps": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bank": {
+                    "type": "string"
+                  },
+                  "product": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "checkedOn": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "bank",
+                  "product",
+                  "url",
+                  "checkedOn"
+                ]
+              }
+            },
+            "required": [
+              "nominalBps",
+              "publishedRateBps",
+              "publishedEffectiveBps",
+              "source"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "maturityDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "principalMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "active",
+              "matured"
+            ]
+          },
+          "interestMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "totalMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "firstPaymentMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "lastPaymentMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "accruedInterestMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "month": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amountMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "principalMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "interestMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "balanceMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                }
+              },
+              "required": [
+                "month",
+                "date",
+                "amountMinor",
+                "principalMinor",
+                "interestMinor",
+                "balanceMinor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "terms",
+          "rate",
+          "startDate",
+          "maturityDate",
+          "principalMinor",
+          "status",
+          "interestMinor",
+          "totalMinor"
+        ]
+      },
+      "ProductApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "rate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "nominalBps": {
+                "type": "integer"
+              },
+              "publishedRateBps": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "publishedEffectiveBps": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bank": {
+                    "type": "string"
+                  },
+                  "product": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "checkedOn": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "bank",
+                  "product",
+                  "url",
+                  "checkedOn"
+                ]
+              }
+            },
+            "required": [
+              "nominalBps",
+              "publishedRateBps",
+              "publishedEffectiveBps",
+              "source"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "maturityDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "principalMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "active",
+              "matured"
+            ]
+          },
+          "interestMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "totalMinor": {
+            "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "firstPaymentMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "lastPaymentMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "accruedInterestMinor": {
+            "$ref": "#/components/schemas/MoneyMinor"
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "month": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amountMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "principalMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "interestMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                },
+                "balanceMinor": {
+                  "$ref": "#/components/schemas/MoneyMinor"
+                }
+              },
+              "required": [
+                "month",
+                "date",
+                "amountMinor",
+                "principalMinor",
+                "interestMinor",
+                "balanceMinor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "terms",
+          "rate",
+          "startDate",
+          "maturityDate",
+          "principalMinor",
+          "status",
+          "interestMinor",
+          "totalMinor"
         ]
       }
     },

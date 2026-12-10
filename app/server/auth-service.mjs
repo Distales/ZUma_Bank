@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { inTransaction } from './db.mjs';
+import { isKazakhstanPhone } from '../shared/phone.mjs';
 import { challengeHash, matchesChallenge, newDemoCode, newSessionToken, sessionHash } from './security.mjs';
 
 export class ServiceError extends Error {
@@ -10,13 +11,12 @@ export class ServiceError extends Error {
 const fail = (code, status = 422) => { throw new ServiceError(code, status); };
 const publicUser = (u) => ({ id: u.id, firstName: u.first_name, lastName: u.last_name, username: u.username, phone: u.phone, role: u.role });
 const passwordValid = (p) => typeof p === 'string' && Array.from(p).length >= 8 && Buffer.byteLength(p) <= 72;
-const phoneValid = (p) => typeof p === 'string' && /^\+7[067]\d{9}$/.test(p);
 
 export function validRegistrationIdentity(input) {
   const validName = value => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 80;
   return validName(input?.firstName) && validName(input?.lastName) &&
     typeof input.username === 'string' && /^[A-Za-z0-9_]{3,64}$/.test(input.username) &&
-    phoneValid(input.phone) && passwordValid(input.password);
+    isKazakhstanPhone(input.phone) && passwordValid(input.password);
 }
 
 export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) {
@@ -27,7 +27,7 @@ export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) 
   }
 
   async function startChallenge(purpose, input) {
-    if (!phoneValid(input.phone)) fail('VALIDATION_FAILED');
+    if (!isKazakhstanPhone(input.phone, { allowLegacy: purpose === 'password_reset' })) fail('VALIDATION_FAILED');
     let passwordHash = null;
     if (purpose === 'registration') {
       if (!validRegistrationIdentity(input)) fail('VALIDATION_FAILED');
@@ -82,6 +82,7 @@ export function createAuthService({ pool, challengeSecret, sessionHours = 12 }) 
     async verifyRegistration({ challengeId, code }) {
       try {
         return await consumeChallenge(challengeId, code, 'registration', async (client, row) => {
+          if (!isKazakhstanPhone(row.phone)) fail('VALIDATION_FAILED');
           const inserted = await client.query(`INSERT INTO users(id,first_name,last_name,username,phone,password_hash)
             VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [randomUUID(), row.first_name, row.last_name, row.username, row.phone, row.pending_password_hash]);
           return { user: publicUser(inserted.rows[0]), token: await issueSession(client, inserted.rows[0].id) };

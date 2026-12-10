@@ -53,7 +53,7 @@ a { color: inherit; text-underline-offset: .23em; }
 button, a { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 ::selection { background: var(--button-bg); color: var(--button-ink); }
-.site-root { position: relative; isolation: isolate; min-height: 100svh; }
+.site-root { --site-footer-height: 70px; position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100svh; }
 .sr-only {
   position: absolute;
   width: 1px; height: 1px; padding: 0; margin: -1px;

@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { inTransaction } from './db.mjs';
 import { ServiceError } from './auth-service.mjs';
+import { isKazakhstanPhone } from '../shared/phone.mjs';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const phone = /^\+7[067]\d{9}$/;
 const fail = (code, status = 422) => {
   throw new ServiceError(code, status);
 };
@@ -38,7 +38,7 @@ function validateDraft(draft) {
     fail('VALIDATION_FAILED');
   if (
     draft.target.type === 'phone' &&
-    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !phone.test(draft.target.phone ?? ''))
+    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !isKazakhstanPhone(draft.target.phone))
   )
     fail('VALIDATION_FAILED');
   if (
@@ -47,6 +47,12 @@ function validateDraft(draft) {
       !uuid.test(draft.target.accountId ?? ''))
   )
     fail('VALIDATION_FAILED');
+}
+
+function receiptDirection(row) {
+  if (row.kind !== 'transfer') return row.direction;
+  if (row.target_type === 'own_account') return 'own_account';
+  return row.direction === 'credit' ? 'incoming' : 'outgoing';
 }
 
 function quote(amountMinor, targetType) {
@@ -215,7 +221,9 @@ export function createTransferService(pool) {
         if (!owns.rowCount) fail('ACCOUNT_NOT_FOUND', 404);
       }
       const found = await pool.query(
-        `SELECT l.*,o.kind,o.status,o.created_at AS operation_created_at
+        `SELECT l.*,o.kind,o.status,o.target_type,o.created_at AS operation_created_at,
+          o.sender_display_name,o.recipient_display_name,o.source_account_last4,o.target_account_last4,
+          o.fee_minor AS operation_fee_minor
         FROM account_ledger l JOIN accounts a ON a.id=l.account_id JOIN bank_operations o ON o.id=l.operation_id
         WHERE a.user_id=$1 AND ($2::uuid IS NULL OR l.id>$2) AND ($3::uuid IS NULL OR l.account_id=$3)
         ORDER BY l.id LIMIT $4`,
@@ -235,6 +243,14 @@ export function createTransferService(pool) {
           balanceAfterMinor: jsonInt(r.balance_after_minor),
           status: r.status,
           createdAt: r.operation_created_at.toISOString(),
+          receipt: {
+            direction: receiptDirection(r),
+            senderName: r.sender_display_name,
+            recipientName: r.recipient_display_name,
+            sourceAccountLast4: r.source_account_last4,
+            targetAccountLast4: r.target_account_last4,
+            feeMinor: jsonInt(r.operation_fee_minor),
+          },
         })),
         nextCursor: found.rows.length > limit ? rows.at(-1).id : null,
       };
