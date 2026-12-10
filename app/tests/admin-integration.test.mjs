@@ -203,6 +203,32 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   await call('/technical/audit', actor, { expect: 403 });
   const developerAudit = await call('/technical/audit?limit=100', superadmin);
   assert.ok(developerAudit.items.some(row => row.operationId === direct.operationId && row.actorUsername === developerInput.username && row.targetUsername === customer.login));
+  const managed = await account('client');
+  const opening = { type: 'open_account', userId: managed.id, reason: 'QA account opening' };
+  await call('/technical/actions', actor, { body: opening, key: randomUUID(), expect: 403 });
+  const openingKey = randomUUID();
+  const firstManaged = await call('/technical/actions', superadmin, { body: opening, key: openingKey });
+  assert.equal((await call('/technical/actions', superadmin, { body: opening, key: openingKey })).accountId, firstManaged.accountId);
+  const secondManaged = await call('/technical/actions', superadmin, { body: opening, key: randomUUID() });
+  const managedAccounts = (await call(lookup + managed.id, actor)).accounts;
+  assert.equal(managedAccounts.length, 2);
+  assert.deepEqual(managedAccounts.map(item => [item.id, item.balanceMinor, item.isPrimary]),
+    [[firstManaged.accountId, 100_000_000, true], [secondManaged.accountId, 0, false]]);
+  const adjustment = { type: 'set_account_balance', accountId: secondManaged.accountId, balanceMinor: 123_456, reason: 'QA absolute balance' };
+  await call('/technical/actions', actor, { body: adjustment, key: randomUUID(), expect: 403 });
+  await call('/technical/actions', superadmin, { body: { ...adjustment, balanceMinor: -1 }, key: randomUUID(), expect: 422 });
+  for (const target of [123_456, 123_456, 0]) {
+    await call('/technical/actions', superadmin, { body: { ...adjustment, balanceMinor: target }, key: randomUUID() });
+    assert.equal((await call(lookup + managed.id, actor)).accounts.find(item => item.id === secondManaged.accountId).balanceMinor, target);
+  }
+  const history = (await call('/transactions', managed)).items.filter(item => item.accountId === secondManaged.accountId);
+  assert.deepEqual(history.map(item => item.kind).sort(), ['manual_credit', 'manual_debit']);
+  const managedClose = { type: 'delete_account', accountId: firstManaged.accountId, reason: 'QA closure' };
+  await call('/technical/actions', superadmin, { body: managedClose, key: randomUUID() });
+  assert.deepEqual((await call('/accounts', managed)).items.map(item => [item.id, item.isPrimary]), [[secondManaged.accountId, true]]);
+  const projected = await call('/technical/audit?limit=100', superadmin);
+  assert.ok(projected.items.some(row => row.action === 'open_account' && row.targetId === firstManaged.accountId));
+
   const removeAccount = { type: 'delete_account', accountId, reason: 'QA close historical account' };
   await call('/technical/actions', actor, { body: removeAccount, key: randomUUID(), expect: 403 });
   await call('/technical/actions', superadmin, { body: removeAccount, key: randomUUID() });

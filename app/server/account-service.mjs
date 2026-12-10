@@ -9,6 +9,27 @@ function accountJson(a) {
   return { id: a.id, accountNumber: a.account_number, currency: a.currency, balanceMinor: balance, isPrimary: a.is_primary, status: a.status, createdAt: a.created_at.toISOString() };
 }
 
+// Caller holds the owner row lock, so the first-account grant is issued only once.
+export async function openClientAccount(client, userId, recordInitialGrant) {
+  const grant = await client.query('SELECT 1 FROM initial_account_grants WHERE user_id=$1', [userId]);
+  const first = !grant.rowCount;
+  const primary = await client.query('SELECT 1 FROM accounts WHERE user_id=$1 AND is_primary', [userId]);
+  const id = randomUUID();
+  const amountMinor = first ? 100_000_000 : 0;
+  // These demo account numbers are internal references.
+  const number = `ZUMA-${id.replaceAll('-', '').toUpperCase()}`;
+  const result = await client.query(
+    'INSERT INTO accounts(id,user_id,account_number,balance_minor,is_primary) VALUES($1,$2,$3,$4,$5) RETURNING *',
+    [id, userId, number, amountMinor, !primary.rowCount],
+  );
+  if (first) {
+    const grantId = randomUUID();
+    await client.query('INSERT INTO initial_account_grants(id,user_id,account_id,amount_minor) VALUES($1,$2,$3,$4)', [grantId, userId, id, amountMinor]);
+    if (recordInitialGrant) await recordInitialGrant(client, { id: grantId, userId, accountId: id, amountMinor });
+  }
+  return accountJson(result.rows[0]);
+}
+
 // Optional integration hook runs inside the existing transaction after the
 // permanent grant record is inserted; it must never commit or change balance.
 export function createAccountService(pool, { recordInitialGrant } = {}) {
@@ -34,20 +55,8 @@ export function createAccountService(pool, { recordInitialGrant } = {}) {
           if (previous.rows[0].status === 'closed') throw new ServiceError('ACCOUNT_NOT_FOUND', 404);
           return previous.rows[0].result;
         }
-        const grant = await client.query('SELECT 1 FROM initial_account_grants WHERE user_id=$1', [userId]);
-        const first = !grant.rowCount;
-        const primary = await client.query('SELECT 1 FROM accounts WHERE user_id=$1 AND is_primary', [userId]);
-        const id = randomUUID();
-        // The demo account number is not an external banking IBAN.
-        const number = `ZUMA-${id.replaceAll('-', '').toUpperCase()}`;
-        const result = await client.query('INSERT INTO accounts(id,user_id,account_number,balance_minor,is_primary) VALUES($1,$2,$3,$4,$5) RETURNING *', [id, userId, number, first ? 100000000 : 0, !primary.rowCount]);
-        if (first) {
-          const grantId = randomUUID();
-          await client.query('INSERT INTO initial_account_grants(id,user_id,account_id,amount_minor) VALUES($1,$2,$3,100000000)', [grantId, userId, id]);
-          if (recordInitialGrant) await recordInitialGrant(client, { id: grantId, userId, accountId: id, amountMinor: 100000000 });
-        }
-        const response = accountJson(result.rows[0]);
-        await client.query('INSERT INTO account_opening_keys(user_id,key,account_id,result) VALUES($1,$2,$3,$4)', [userId, key, id, response]);
+        const response = await openClientAccount(client, userId, recordInitialGrant);
+        await client.query('INSERT INTO account_opening_keys(user_id,key,account_id,result) VALUES($1,$2,$3,$4)', [userId, key, response.id, response]);
         return response;
       });
     },
