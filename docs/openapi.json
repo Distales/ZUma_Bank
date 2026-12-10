@@ -3420,7 +3420,7 @@
         ],
         "operationId": "executeTechnicalAction",
         "summary": "Выполнить служебное вмешательство",
-        "description": "Единоличные служебные действия Суперадмина. История сохраняется, технический аудит доступен в /technical/audit.",
+        "description": "Открытие и закрытие счетов, корректировка остатков и другие служебные действия доступны Суперадмину. При открытии в ответе есть accountId. Изменение остатка фиксируется проводкой.",
         "x-owner": 4,
         "x-roles": [
           "superadmin"
@@ -3468,6 +3468,10 @@
                       "enum": [
                         "executed"
                       ]
+                    },
+                    "accountId": {
+                      "type": "string",
+                      "format": "uuid"
                     }
                   },
                   "required": [
@@ -6178,6 +6182,56 @@
               "userId",
               "reason"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "open_account"
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "userId",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "set_account_balance"
+              },
+              "accountId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "balanceMinor": {
+                "$ref": "#/components/schemas/MoneyMinor"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "accountId",
+              "balanceMinor",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         ]
       },

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { validRegistrationIdentity } from './auth-service.mjs';
 import { inTransaction } from './db.mjs';
-import { executeAdminMoneyAction } from './transfer-service.mjs';
+import { executeAdminMoneyAction, recordInitialGrant } from './transfer-service.mjs';
+import { openClientAccount } from './account-service.mjs';
 import { createAdminRouter } from './admin/router.mjs';
 import { createAdminService } from './admin/service.mjs';
 import { createPgAdminStore } from './admin/pg-store.mjs';
@@ -23,7 +24,7 @@ function requireApplicable(action, user, account) {
     return;
   }
   if (user.blocked || (action.type === 'change_role' && user.role === action.newRole) ||
-      ((account || action.type === 'block_client') && user.role !== 'client')) {
+      ((account || ['block_client', 'open_account'].includes(action.type)) && user.role !== 'client')) {
     throw new AdminError('ACTION_NOT_APPLICABLE', 409);
   }
   if (account && account.status !== (action.type === 'unblock_account' ? 'blocked' : 'active')) {
@@ -33,7 +34,7 @@ function requireApplicable(action, user, account) {
 
 async function findAccount(client, id, lock = false) {
   if (!id) return undefined;
-  const result = await client.query(`SELECT user_id, status FROM accounts WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [id]);
+  const result = await client.query(`SELECT user_id, status, balance_minor FROM accounts WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [id]);
   if (!result.rowCount) throw new AdminError('TARGET_NOT_FOUND', 404);
   return result.rows[0];
 }
@@ -71,7 +72,7 @@ async function closeAccount(client, ownerId, accountId) {
 }
 
 async function executeAction(client, action, context) {
-  if (['change_role', 'delete_user', 'delete_account'].includes(action.type) && !context.technical) {
+  if (['change_role', 'delete_user', 'delete_account', 'open_account', 'set_account_balance'].includes(action.type) && !context.technical) {
     throw new AdminError('FORBIDDEN', 403);
   }
   const account = await findAccount(client, action.accountId);
@@ -81,6 +82,22 @@ async function executeAction(client, action, context) {
   const current = ownerLock === 'FOR SHARE' ? await findAccount(client, action.accountId, true) : account;
   requireApplicable(action, result.rows[0], current);
 
+  if (action.type === 'open_account') {
+    const opened = await openClientAccount(client, ownerId, recordInitialGrant);
+    return { accountId: opened.id };
+  }
+  if (action.type === 'set_account_balance') {
+    if (!Number.isSafeInteger(action.balanceMinor) || action.balanceMinor < 0) {
+      throw new AdminError('VALIDATION_FAILED', 422);
+    }
+    const delta = action.balanceMinor - Number(current.balance_minor);
+    if (!delta) return;
+    return executeAdminMoneyAction(client, {
+      type: delta > 0 ? 'credit_account' : 'debit_account',
+      accountId: action.accountId,
+      amountMinor: Math.abs(delta),
+    }, context);
+  }
   if (account && action.type !== 'delete_account') {
     if (['credit_account', 'debit_account'].includes(action.type)) {
       return executeAdminMoneyAction(client, action, context);
