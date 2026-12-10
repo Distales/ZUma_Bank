@@ -24,6 +24,7 @@ function memoryStore() {
           insertRequest: async (request) => draft.requests.set(request.id, request),
           lockRequest: async (id) => draft.requests.get(id),
           saveRequest: async (request) => draft.requests.set(request.id, request),
+          describeRequests: async requests => requests,
           audit: async (actorId, name, targetId, now) => draft.audit.push({
             id: randomUUID(), actorId, action: name, targetId, createdAt: new Date(now).toISOString(),
           }),
@@ -208,6 +209,31 @@ test('current role is checked inside transaction even when session carries old r
   const { body: { id } } = await create();
   await vote(id, reviewer1);
   roles.set(initiator, 'client');
-  assert.equal((await vote(id, reviewer2)).status, 403);
+  assert.equal((await vote(id, reviewer2)).body.error.code, 'REQUEST_PARTICIPANT_INELIGIBLE');
+  assert.equal(store.state().executions.length, 0);
+});
+
+test('ordinary admins cannot create role changes or execute a pending role change from before the restriction', async (t) => {
+  const { call, vote, store } = await setup(t);
+  const roleChange = { type: 'change_role', userId: client, newRole: 'admin', reason: 'Existing role request' };
+  assert.equal((await call('/admin/requests', { body: roleChange })).status, 403);
+  const id = randomUUID();
+  await store.transaction(tx => tx.insertRequest({
+    id, initiatorId: initiator, action: roleChange, createdAt: Date.UTC(2026, 10, 23),
+    expiresAt: Date.UTC(2026, 10, 24), executedAt: null, status: 'pending',
+    decisions: [{ type: 'approve', reviewerId: reviewer1, decidedAt: Date.UTC(2026, 10, 23) }],
+  }));
+  assert.equal((await vote(id, reviewer2)).body.error.code, 'FORBIDDEN');
+  assert.equal(store.state().executions.length, 0);
+});
+
+test('an approval from a demoted reviewer cannot authorize the action', async (t) => {
+  const { create, vote, roles, store } = await setup(t);
+  const { body: { id } } = await create();
+  assert.equal((await vote(id, reviewer1)).status, 200);
+  roles.set(reviewer1, 'client');
+  const result = await vote(id, reviewer2);
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error.code, 'REQUEST_PARTICIPANT_INELIGIBLE');
   assert.equal(store.state().executions.length, 0);
 });

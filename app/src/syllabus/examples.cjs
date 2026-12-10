@@ -13,7 +13,7 @@ async function demonstrate() {
     .map(({ amount }) => parseKztToMinor(amount));
   const total = credits.reduce((sum, amount) => sum + amount, 0);
   assert.equal(total, 115_025);
-  assert.equal(formatPhoneInput('8 (700) 000-00-00'), '+77000000000');
+  assert.equal(formatPhoneInput('+7 (771) 234-56-78'), '+77712345678');
   assert.equal(parseKztToMinor('10,001'), null);
 
   const order = ['synchronous'];

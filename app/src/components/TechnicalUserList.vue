@@ -20,6 +20,9 @@
           <span class="pill" :class="user.blocked ? 'pill--rejected' : 'pill--executed'">
             {{ t(user.blocked ? 'technical.userBlocked' : 'technical.userActive') }}
           </span>
+          <button class="button button--quiet" type="button" @click="emit('select', user.id)">
+            {{ adminFeedbackLabel(locale, 'chooseForAction') }}
+          </button>
         </div>
       </li>
     </ul>
@@ -36,10 +39,12 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { PhArrowClockwise } from '@phosphor-icons/vue';
 import { apiErrorCode, apiRequest } from '../api.js';
 import { useI18n } from '../i18n/index.js';
+import { adminFeedbackLabel } from '../i18n/admin-feedback.js';
 import InlineAlert from './InlineAlert.vue';
 
 const props = defineProps({ revision: { type: Number, default: 0 } });
-const { t } = useI18n();
+const emit = defineEmits(['select']);
+const { t, locale } = useI18n();
 const users = ref([]);
 const cursor = ref(null);
 const loading = ref(false);

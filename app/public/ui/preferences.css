@@ -57,31 +57,37 @@ zuma-preferences .language-list button:hover::after { transform: scaleX(1); }
 zuma-preferences .preferences-bar__rule { height: 22px; border-left: 1px solid var(--control-line); }
 zuma-preferences .theme-control { min-height: 44px; justify-content: center; border: 0; padding: 0; background: transparent; }
 zuma-preferences .theme-control__track {
+  --track-width: 65px;
+  --track-inset: 3px;
+  --thumb-size: 24px;
   position: relative;
-  width: 65px;
+  display: grid;
+  grid-template-columns: repeat(2, var(--thumb-size));
+  width: var(--track-width);
   height: 32px;
   justify-content: space-between;
-  padding: 0 9px;
+  padding-inline: var(--track-inset);
   border: 1px solid var(--control-line);
   border-radius: 35px;
   background: color-mix(in srgb, var(--control-wash) 80%, transparent);
 }
 zuma-preferences .theme-control__thumb {
   position: absolute;
-  left: 3px;
-  top: 3px;
-  width: 24px;
-  height: 24px;
+  left: var(--track-inset);
+  top: 50%;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  transform: translate(var(--thumb-offset, 0px), -50%);
   border-radius: 50%;
   background: var(--control-button);
   box-shadow: 0 1px 3px #121d182a;
   transition: transform .55s cubic-bezier(.22,.74,.26,1), background-color .5s;
 }
-zuma-preferences .theme-control__track svg { position: relative; color: var(--control-muted); transition: color .35s; }
+zuma-preferences .theme-control__track svg { position: relative; justify-self: center; color: var(--control-muted); transition: color .35s; }
 zuma-preferences .theme-control__track .theme-control__sun,
 [data-theme="dark"] zuma-preferences .theme-control__track .theme-control__moon { color: var(--control-button-ink); }
 [data-theme="dark"] zuma-preferences .theme-control__track .theme-control__sun { color: var(--control-muted); }
-[data-theme="dark"] zuma-preferences .theme-control__thumb { transform: translateX(33px); }
+[data-theme="dark"] zuma-preferences .theme-control__thumb { --thumb-offset: calc(var(--track-width) - 2px - 2 * var(--track-inset) - var(--thumb-size)); }
 zuma-preferences .language-menu { display: none; position: relative; min-height: 44px; gap: 4px; font-size: .74rem; font-weight: 700; color: var(--control-ink); }
 zuma-preferences .language-menu select { position: absolute; inset: 0; width: 100%; opacity: 0; }
 zuma-preferences .language-menu:focus-within { outline: 2px solid var(--control-accent); outline-offset: 2px; }

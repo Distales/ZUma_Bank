@@ -6,6 +6,7 @@ import { createDatabase } from '../server/db.mjs';
 import { verifyTurnstile } from '../server/security.mjs';
 import { cleanupExpired } from '../server/cleanup.mjs';
 import { applyMigrations, loadMigrations } from '../server/migrations.mjs';
+import { isolatedMigrations } from './isolated-migrations.mjs';
 import { createAccountService } from '../server/account-service.mjs';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -34,7 +35,7 @@ test('registration, sessions, concurrent first accounts and recovery on PostgreS
       await upgrade.query(`CREATE SCHEMA ${legacySchema}`);
       await upgrade.query(`SET LOCAL search_path TO ${legacySchema}`);
       await upgrade.query('CREATE TABLE schema_migrations(version text PRIMARY KEY, checksum char(64) NOT NULL)');
-      const migrations = await loadMigrations(new URL('../server/migrations/', import.meta.url));
+      const migrations = await isolatedMigrations(legacySchema);
       await applyMigrations(upgrade, migrations.slice(0, 1));
       const [legacyUser, legacyAccount, legacyGrant] = Array.from({ length: 3 }, () => randomUUID());
       await upgrade.query(
@@ -170,9 +171,14 @@ test('registration, sessions, concurrent first accounts and recovery on PostgreS
     assert.equal((await call('/auth/password-reset/start', { method: 'POST', body: { phone: '+70012345678', turnstileToken } })).response.status, 200);
     const unicodeUsername = `range_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const unicodePassword = '😀'.repeat(8);
-    const range70 = await call('/auth/register/start', { method: 'POST', body: { firstName: 'Demo', lastName: 'Range', username: unicodeUsername, phone: '+70012345678', password: unicodePassword, turnstileToken } });
-    assert.equal(range70.response.status, 200);
-    assert.equal((await call('/auth/register/verify', { method: 'POST', body: { challengeId: range70.json.challengeId, code: range70.json.demoCode } })).response.status, 201);
+    const baseRegistration = { firstName: 'Demo', lastName: 'Range', username: unicodeUsername, password: unicodePassword, turnstileToken };
+    for (const invalid of ['8705415225', '+70012345678', '+17712345678', '+777012345678']) {
+      const rejected = await call('/auth/register/start', { method: 'POST', body: { ...baseRegistration, phone: invalid } });
+      assert.equal(rejected.response.status, 422, invalid);
+    }
+    const validRange = await call('/auth/register/start', { method: 'POST', body: { ...baseRegistration, phone: '+77701234567' } });
+    assert.equal(validRange.response.status, 200);
+    assert.equal((await call('/auth/register/verify', { method: 'POST', body: { challengeId: validRange.json.challengeId, code: validRange.json.demoCode } })).response.status, 201);
     assert.equal((await call('/auth/login', { method: 'POST', body: { identifier: unicodeUsername, password: unicodePassword }, session: false })).response.status, 200);
     assert.equal((await call('/auth/password-reset/start', { method: 'POST', body: { phone: '+79991234567', turnstileToken } })).response.status, 422);
 

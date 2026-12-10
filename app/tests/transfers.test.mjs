@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import pg from 'pg';
-import { calculateFee, createTransferService } from '../server/transfer-service.mjs';
+import { applyMigrations, loadMigrations } from '../server/migrations.mjs';
+import { calculateFee, createTransferService, executeAdminMoneyAction, recordInitialGrant } from '../server/transfer-service.mjs';
 
 test('transfer fee boundaries are calculated in integer tiyn', () => {
   assert.equal(calculateFee(10_000_000, 'phone'), 0);
@@ -33,16 +33,22 @@ test(
       await adminPool.query(`DROP SCHEMA "${schema}" CASCADE`);
       await adminPool.end();
     });
-    await pool.query(`CREATE TABLE users(id uuid PRIMARY KEY,phone varchar(12) UNIQUE NOT NULL,role text NOT NULL,blocked boolean NOT NULL DEFAULT false);
-    CREATE TABLE accounts(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id),account_number text UNIQUE NOT NULL,
-      currency char(3) NOT NULL DEFAULT 'KZT',balance_minor bigint NOT NULL,is_primary boolean NOT NULL,status text NOT NULL DEFAULT 'active',created_at timestamptz NOT NULL DEFAULT now());`);
-    const migration = await readFile(new URL('../server/migrations/003_transfers.sql', import.meta.url), 'utf8');
-    await pool.query(migration);
+    const setup = await pool.connect();
+    const migrations = await loadMigrations(new URL('../server/migrations/', import.meta.url));
+    try {
+      await setup.query('BEGIN');
+      await setup.query('CREATE TABLE schema_migrations (version text PRIMARY KEY, checksum char(64) NOT NULL)');
+      await applyMigrations(setup, migrations.filter(migration => Number(migration.version.slice(0, 3)) <= 6));
+      await setup.query('COMMIT');
+    } finally {
+      setup.release();
+    }
     const sender = randomUUID(),
       receiver = randomUUID(),
       source = randomUUID(),
       target = randomUUID();
-    await pool.query("INSERT INTO users(id,phone,role) VALUES($1,$2,'client'),($3,$4,'client')", [
+    await pool.query(`INSERT INTO users(id,phone,username,first_name,last_name,password_hash)
+      VALUES($1,$2,'test_sender','Demo','Sender','unused'),($3,$4,'test_receiver','Demo','Receiver','unused')`, [
       sender,
       '+77010000001',
       receiver,
@@ -50,7 +56,7 @@ test(
     ]);
     await pool.query(
       'INSERT INTO accounts(id,user_id,account_number,balance_minor,is_primary) VALUES($1,$2,$3,100000000,true),($4,$5,$6,0,true)',
-      [source, sender, 'TEST-SOURCE', target, receiver, 'TEST-TARGET'],
+      [source, sender, 'KZ-TEST-4321', target, receiver, 'KZ-TEST-8765'],
     );
     const service = createTransferService(pool);
     const draft = {
@@ -70,11 +76,33 @@ test(
     ]);
     assert.equal(Number(balances.rows.find((x) => x.id === source).balance_minor), 39_880_000);
     assert.equal(Number(balances.rows.find((x) => x.id === target).balance_minor), 60_000_000);
+    const upgrade = await pool.connect();
+    try {
+      await upgrade.query('BEGIN');
+      await applyMigrations(upgrade, migrations.filter(migration => Number(migration.version.slice(0, 3)) <= 7));
+      await upgrade.query('COMMIT');
+    } finally {
+      upgrade.release();
+    }
+    const [outgoing] = (await service.list(sender)).items;
+    const [incoming] = (await service.list(receiver)).items;
+    const parties = { senderName: 'Demo Sender', recipientName: 'Demo Receiver', sourceAccountLast4: '4321', targetAccountLast4: '8765' };
+    assert.deepEqual(outgoing.receipt, { direction: 'outgoing', ...parties, feeMinor: 120_000 });
+    assert.deepEqual(incoming.receipt, { direction: 'incoming', ...parties, feeMinor: 120_000 });
+    assert.equal(incoming.feeMinor, 0);
+    assert.equal(incoming.amountMinor, 60_000_000);
+    assert.equal(incoming.status, 'completed');
+    assert.ok(Number.isFinite(Date.parse(incoming.createdAt)));
+    assert.equal(JSON.stringify(incoming).includes(source), false);
+    assert.equal(JSON.stringify(incoming).includes('KZ-TEST-4321'), false);
     const key = randomUUID(),
       small = { ...draft, amountMinor: 1_000_000 };
     const first = await service.create(sender, small, 0, key);
     const replay = await service.create(sender, small, 0, key);
     assert.equal(replay.id, first.id);
+    await pool.query("UPDATE users SET first_name='Changed' WHERE id=$1", [sender]);
+    assert.deepEqual((await service.list(receiver)).items.find(entry => entry.operationId === first.id).receipt,
+      { direction: 'incoming', ...parties, feeMinor: 0 });
     await assert.rejects(service.create(sender, { ...small, amountMinor: 2_000_000 }, 0, key), {
       code: 'IDEMPOTENCY_CONFLICT',
     });
@@ -100,6 +128,30 @@ test(
     const ledger = await service.list(sender, { accountId: ownTarget });
     assert.equal(ledger.items.length, 1);
     assert.equal(ledger.items[0].balanceAfterMinor, 12_000_000);
+    assert.equal(ledger.items[0].receipt.direction, 'own_account');
+    assert.equal(ledger.items[0].receipt.senderName, 'Changed Sender');
+    assert.equal(ledger.items[0].receipt.recipientName, 'Changed Sender');
     await assert.rejects(service.list(receiver, { accountId: ownTarget }), { code: 'ACCOUNT_NOT_FOUND' });
+
+    const admin = randomUUID();
+    await pool.query(`INSERT INTO users(id,phone,username,first_name,last_name,password_hash,role)
+      VALUES($1,'+77010000004','test_admin','Staff','QA','unused','admin')`, [admin]);
+    const grant = randomUUID(), deposit = randomUUID(), withdrawal = randomUUID();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await recordInitialGrant(client, { id: grant, userId: receiver, accountId: target, amountMinor: 100 });
+      await executeAdminMoneyAction(client, { type: 'credit_account', accountId: target, amountMinor: 100 }, { operationId: deposit, actorId: admin });
+      await executeAdminMoneyAction(client, { type: 'debit_account', accountId: target, amountMinor: 50 }, { operationId: withdrawal, actorId: admin });
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    const recipientHistory = (await service.list(receiver)).items;
+    const receipt = id => recipientHistory.find(entry => entry.operationId === id).receipt;
+    const credit = { direction: 'credit', senderName: null, recipientName: 'Demo Receiver', sourceAccountLast4: null, targetAccountLast4: '8765', feeMinor: 0 };
+    assert.deepEqual(receipt(grant), credit);
+    assert.deepEqual(receipt(deposit), credit);
+    assert.deepEqual(receipt(withdrawal), { direction: 'debit', senderName: 'Demo Receiver', recipientName: null, sourceAccountLast4: '8765', targetAccountLast4: null, feeMinor: 0 });
   },
 );

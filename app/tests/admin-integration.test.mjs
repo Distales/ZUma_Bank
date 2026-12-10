@@ -31,7 +31,7 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   async function account(role) {
     index += 1;
     const id = randomUUID();
-    const phone = '+700000032' + String(index).padStart(2, '0');
+    const phone = '+777000032' + String(index).padStart(2, '0');
     const login = 'adm_qa_' + id.replaceAll('-', '').slice(0, 18);
     const token = newSessionToken();
     await pool.query(
@@ -40,7 +40,7 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
     );
     await pool.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
       [sessionHash(token), id]);
-    return { id, phone, token };
+    return { id, phone, token, login };
   }
   async function call(path, actor, { body, expect = 200, key } = {}) {
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1' + path, {
@@ -59,7 +59,7 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
 
   const developerInput = {
     firstName: 'Demo', lastName: 'Developer', username: 'qa_bootstrap_super',
-    phone: '+70000003299', password: 'bootstrap-development-test-password',
+    phone: '+77700003299', password: 'bootstrap-development-test-password',
   };
   assert.equal(await ensureSuperadmin(runtime, developerInput), true);
   assert.equal(await ensureSuperadmin(runtime, developerInput), false);
@@ -85,7 +85,7 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   const balance = async () => Number((await pool.query('SELECT balance_minor FROM accounts WHERE id=$1', [accountId])).rows[0].balance_minor);
   const newAdmin = {
     firstName: 'Demo', lastName: 'Admin', username: 'qa_created_' + randomUUID().slice(0, 8),
-    phone: '+70000003298', password: 'separate-development-password',
+    phone: '+77700003298', password: 'separate-development-password',
   };
   assert.equal((await call('/technical/admins', actor, { body: newAdmin, expect: 403 })).error.code, 'FORBIDDEN');
   const created = await call('/technical/admins', superadmin, { body: newAdmin, expect: 201 });
@@ -103,12 +103,23 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
     assert.equal(result.status, 'executed');
     assert.equal(result.decisions.length, 2);
   }
+  const lookup = '/admin/users?identifier=';
+  const found = await call(lookup + customer.login.toUpperCase(), actor);
+  assert.equal(found.accounts[0].id, accountId);
+  assert.equal((await call(lookup + customer.id, superadmin)).username, customer.login);
+  await call(lookup + customer.login, customer, { expect: 403 });
+  await call(lookup + developerInput.username, actor, { expect: 404 });
+  await call('/admin/requests', actor, { body: { type: 'block_account', accountId: customer.id, reason: 'Wrong target type' }, key: randomUUID(), expect: 404 });
   const credit = await submit({ type: 'credit_account', accountId, amountMinor: 1_500, reason: 'QA credit' });
+  assert.equal(credit.initiatorUsername, actor.login);
+  assert.equal(credit.targetUsername, customer.login);
   assert.equal((await vote(credit, actor, undefined, 403)).error.code, 'SELF_REVIEW');
   assert.equal((await vote(credit, approver)).status, 'pending');
   assert.equal(await balance(), 50_000);
   assert.equal((await vote(credit, approver, undefined, 409)).error.code, 'ALREADY_REVIEWED');
-  assert.equal((await vote(credit, finalApprover)).status, 'executed');
+  const executed = await vote(credit, finalApprover);
+  assert.equal(executed.status, 'executed');
+  assert.deepEqual(executed.decisions.map(item => item.reviewerUsername), [approver.login, finalApprover.login]);
   assert.equal(await balance(), 51_500);
   assert.equal((await vote(credit, finalApprover, undefined, 409)).error.code, 'NOT_PENDING');
   assert.equal(await balance(), 51_500);
@@ -130,7 +141,10 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   await approve(await submit({ type: 'unblock_account', accountId, reason: 'QA unblock' }));
   await approve(await submit({ type: 'debit_account', accountId, amountMinor: 500, reason: 'QA debit' }));
   assert.equal(await balance(), 51_000);
-  await approve(await submit({ type: 'change_role', userId: promote.id, newRole: 'admin', reason: 'QA promotion' }));
+  const roleChange = { type: 'change_role', userId: promote.id, newRole: 'admin', reason: 'QA promotion' };
+  await call('/admin/requests', actor, { body: roleChange, key: randomUUID(), expect: 403 });
+  await call('/technical/actions', actor, { body: roleChange, key: randomUUID(), expect: 403 });
+  await call('/technical/actions', superadmin, { body: roleChange, key: randomUUID() });
   assert.equal((await pool.query('SELECT role FROM users WHERE id=$1', [promote.id])).rows[0].role, 'admin');
   assert.equal((await call('/me', promote, { expect: 401 })).error.code, 'SESSION_REQUIRED');
 
@@ -146,7 +160,7 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   const direct = await call('/technical/actions', superadmin, technical);
   assert.equal((await call('/technical/actions', superadmin, technical)).operationId, direct.operationId);
   assert.equal(await balance(), 51_200);
-  assert.equal((await pool.query('SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 3);
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 5);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM admin_module.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 0);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM account_ledger WHERE account_id=$1', [accountId])).rows[0].count, 3);
   assert.equal((await call('/technical/users', null, { expect: 401 })).error.code, 'SESSION_REQUIRED');
@@ -182,6 +196,26 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   assert.equal(directory.get(created.id)?.username, newAdmin.username);
   assert.equal(directory.get(customer.id)?.role, 'client');
   assert.equal(directory.get(customer.id)?.blocked, true);
+  const general = await call('/admin/audit?limit=100', superadmin);
+  const creditEvent = general.items.find(row => row.requestId === credit.id && row.outcome === 'executed');
+  assert.equal(creditEvent.targetUsername, customer.login);
+  assert.equal(creditEvent.reason, 'QA credit');
+  await call('/technical/audit', actor, { expect: 403 });
+  const developerAudit = await call('/technical/audit?limit=100', superadmin);
+  assert.ok(developerAudit.items.some(row => row.operationId === direct.operationId && row.actorUsername === developerInput.username && row.targetUsername === customer.login));
+  const removeAccount = { type: 'delete_account', accountId, reason: 'QA close historical account' };
+  await call('/technical/actions', actor, { body: removeAccount, key: randomUUID(), expect: 403 });
+  await call('/technical/actions', superadmin, { body: removeAccount, key: randomUUID() });
+  assert.equal((await call(lookup + customer.id, actor)).accounts[0].status, 'closed');
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM account_ledger WHERE account_id=$1', [accountId])).rows[0].count, 3);
+  const removeUser = { type: 'delete_user', userId: customer.id, reason: 'QA remove customer' };
+  await call('/technical/actions', actor, { body: removeUser, key: randomUUID(), expect: 403 });
+  await pool.query("INSERT INTO client_goals(id,user_id,title) VALUES($1,$2,'Private goal')", [randomUUID(), customer.id]);
+  await call('/technical/actions', superadmin, { body: removeUser, key: randomUUID() });
+  await call(lookup + customer.id, actor, { expect: 404 });
+  assert.deepEqual((await pool.query('SELECT phone,blocked,deleted_at IS NOT NULL AS removed FROM users WHERE id=$1', [customer.id])).rows[0], { phone: null, blocked: true, removed: true });
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM client_goals WHERE user_id=$1', [customer.id])).rows[0].count, 0);
+  await call('/technical/actions', superadmin, { body: { ...removeUser, userId: superadmin.id }, key: randomUUID(), expect: 404 });
   assert.equal((await pool.query("SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1 AND action->>'type'='list_users'", [superadmin.id])).rows[0].count, pages);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM admin_module.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 0);
 });

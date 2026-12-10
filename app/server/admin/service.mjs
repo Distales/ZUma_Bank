@@ -3,6 +3,12 @@ import { decide, getStatus, markExecuted } from './approval-policy.mjs';
 import { AdminError } from './errors.mjs';
 
 const lifetime = 24 * 60 * 60 * 1000;
+const staffRoles = ['admin', 'superadmin'];
+const technicalOnlyActions = new Set(['change_role', 'delete_account', 'delete_user']);
+
+function requireOrdinaryAction(action) {
+  if (technicalOnlyActions.has(action.type)) throw new AdminError('FORBIDDEN', 403);
+}
 
 // resolveActor and executeAction must use the supplied transaction client.
 // executeAction must enforce target rules and write the shared monetary ledger.
@@ -25,11 +31,27 @@ export function createAdminService({
     return request;
   }
 
+  async function describe(tx, request) {
+    return (await tx.describeRequests([request]))[0];
+  }
+
+  async function requireEligibleParticipants(tx, request) {
+    const participants = [request.initiatorId, ...request.decisions
+      .filter(decision => decision.type === 'approve').map(decision => decision.reviewerId)];
+    for (const id of [...new Set(participants)].sort()) {
+      const actor = await resolveActor(tx.client, id);
+      if (actor?.role !== 'admin' || actor.blocked) {
+        throw new AdminError('REQUEST_PARTICIPANT_INELIGIBLE', 409);
+      }
+    }
+  }
+
   return {
     async create(actorId, action, key) {
       return store.transaction(async (tx) => {
         await authorize(tx, actorId, ['admin']);
-        return tx.idempotent(actorId, 'admin.request', key, action, async () => {
+        requireOrdinaryAction(action);
+        const request = await tx.idempotent(actorId, 'admin.request', key, action, async () => {
           await validateTarget(tx.client, action);
           const now = clock();
           const request = {
@@ -41,24 +63,28 @@ export function createAdminService({
           await tx.audit(actorId, 'request.created', request.id, now);
           return request;
         });
+        return describe(tx, request);
       });
     },
 
     async get(actorId, id) {
       return store.transaction(async (tx) => {
-        const actor = await authorize(tx, actorId, ['admin', 'superadmin']);
+        const actor = await authorize(tx, actorId, staffRoles);
         const request = await tx.lockRequest(id);
         if (!request) throw new AdminError('REQUEST_NOT_FOUND', 404);
         const now = clock();
-        if (actor.role === 'superadmin') return { ...request, status: getStatus(request, now) };
-        return expire(tx, request, actorId, now);
+        const current = actor.role === 'superadmin'
+          ? { ...request, status: getStatus(request, now) }
+          : await expire(tx, request, actorId, now);
+        return describe(tx, current);
       });
     },
 
     async list(actorId, options) {
       return store.transaction(async (tx) => {
-        await authorize(tx, actorId, ['admin', 'superadmin']);
-        return tx.listRequests(options, clock());
+        await authorize(tx, actorId, staffRoles);
+        const page = await tx.listRequests(options, clock());
+        return { ...page, items: await tx.describeRequests(page.items) };
       });
     },
 
@@ -71,10 +97,10 @@ export function createAdminService({
         const now = clock(); // Read after waiting for the row lock.
         request = await expire(tx, request, actorId, now);
         if (request.status === 'expired') return { expired: true };
+        requireOrdinaryAction(request.action);
         request = decide(request, actor, decision, now);
         if (request.status === 'ready') {
-          // A demoted/blocked initiator cannot leave an executable privileged request.
-          await authorize(tx, request.initiatorId, ['admin']);
+          await requireEligibleParticipants(tx, request);
           await executeAction(tx.client, request.action, {
             operationId: request.id, actorId, initiatorId: request.initiatorId,
           });
@@ -83,7 +109,7 @@ export function createAdminService({
         await tx.saveRequest(request);
         await tx.audit(actorId, decision.type === 'reject' ? 'request.rejected' : 'request.approved', id, now);
         if (request.status === 'executed') await tx.audit(actorId, 'request.executed', id, now);
-        return { request };
+        return { request: await describe(tx, request) };
       });
       if (result.expired) throw new AdminError('EXPIRED', 409);
       return result.request;
@@ -91,8 +117,27 @@ export function createAdminService({
 
     async audit(actorId, options) {
       return store.transaction(async (tx) => {
-        await authorize(tx, actorId, ['admin', 'superadmin']);
-        return tx.listAudit(options);
+        const actor = await authorize(tx, actorId, staffRoles);
+        return tx.listAudit(options, actor.role === 'superadmin');
+      });
+    },
+
+    async developerAudit(actorId, options) {
+      return store.transaction(async (tx) => {
+        await authorize(tx, actorId, ['superadmin']);
+        return tx.listDeveloperAudit(actorId, options);
+      });
+    },
+
+    async lookupUser(actorId, identifier) {
+      return store.transaction(async (tx) => {
+        const actor = await authorize(tx, actorId, staffRoles);
+        const result = await tx.lookupUser(identifier, actor.role === 'superadmin');
+        if (!result) throw new AdminError('TARGET_NOT_FOUND', 404);
+        if (actor.role === 'superadmin') {
+          await tx.technicalAudit(actorId, { type: 'lookup_user', userId: result.id }, randomUUID(), clock());
+        }
+        return result;
       });
     },
 
