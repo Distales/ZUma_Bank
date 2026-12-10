@@ -33,7 +33,9 @@
   align-items: center;
   gap: .8rem;
 }
-.cabinet-profile { padding: .5rem 0 .95rem; }
+.cabinet-profile { padding: .5rem 0 .95rem; text-decoration: none; }
+.cabinet-profile__avatar { overflow: hidden; }
+.cabinet-profile__avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cabinet-profile__avatar, .ledger-entry__icon, .recipient-card__avatar,
 .request-list__icon, .activity-row__icon, .audit-row__mark {
   flex: 0 0 auto;

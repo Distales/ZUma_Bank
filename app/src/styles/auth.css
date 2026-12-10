@@ -1,6 +1,5 @@
 .entry-page {
   position: relative;
-  min-height: 100svh;
   color: var(--ink);
 }
 
@@ -9,7 +8,7 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  min-height: calc(100svh - var(--header-height, 88px));
+  min-height: calc(100svh - var(--header-height, 88px) - var(--site-footer-height));
   padding: 12px 0 clamp(24px, 4vw, 60px);
 }
 

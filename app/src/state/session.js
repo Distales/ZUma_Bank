@@ -3,6 +3,7 @@ import { apiRequest } from '../api.js';
 
 export const session = reactive({
   user: null,
+  avatarRevision: 0,
   loading: false,
   loaded: false,
   async load() {

@@ -35,7 +35,8 @@
     "audit": "Audit log",
     "technical": "Tools",
     "logout": "Sign out",
-    "home": "Home"
+    "home": "Home",
+    "products": "Products"
   },
   "notifications": {
     "open": "Open notifications",
@@ -43,7 +44,9 @@
     "empty": "There are no new notifications yet.",
     "transfer_received": "You received a transfer",
     "update": "New event",
-    "liveHint": "This list updates automatically."
+    "liveHint": "This list updates automatically.",
+    "unread": "Open notifications. Unread: {count}",
+    "sentBy": "Sender: {name}"
   },
   "landing": {
     "eyebrow": "A bank by your side",
@@ -157,7 +160,11 @@
     "amountHint": "Enter an amount to the nearest tiyn.",
     "quoteRefresh": "Details changed. Recalculate the fee.",
     "popular": "Frequent recipients",
-    "secureHint": "The fee and total debit are calculated by the server before confirmation."
+    "secureHint": "The fee and total debit are calculated by the server before confirmation.",
+    "selectedRecipient": "Recipient",
+    "removeRecipient": "Remove recipient",
+    "savedRecipients": "Saved recipients",
+    "chooseSavedRecipient": "Choose from the list"
   },
   "activity": {
     "title": "Activity",
@@ -173,7 +180,17 @@
     "date": "Date",
     "manual_debit": "Manual debit",
     "manual_credit": "Manual credit",
-    "opening_credit": "Account opening"
+    "opening_credit": "Account opening",
+    "receipt": "Receipt",
+    "sender": "Sender",
+    "recipient": "Recipient",
+    "sourceAccount": "Source account",
+    "targetAccount": "Destination account",
+    "direction": "Direction",
+    "incomingTransfer": "Incoming transfer",
+    "outgoingTransfer": "Outgoing transfer",
+    "amount": "Amount",
+    "bank": "Bank"
   },
   "recipients": {
     "title": "Recipients",
@@ -223,9 +240,9 @@
     "selectRequestHint": "The action, deadline, participants and decisions will appear here.",
     "event": {
       "account.unblocked": "Account unblocked",
-      "request.rejected": "Request rejected",
-      "request.executed": "Request executed",
-      "request.created": "Request created",
+      "request_rejected": "Request rejected",
+      "request_executed": "Request executed",
+      "request_created": "Request created",
       "account.blocked": "Account blocked"
     }
   },
@@ -303,6 +320,22 @@
     "INVALID_DECISION": "This decision is not valid.",
     "REASON_REQUIRED": "Enter a reason for rejection.",
     "RATES_UNAVAILABLE": "Learning rates are temporarily unavailable.",
-    "ACCOUNT_NOT_FOUND": "Account not found."
+    "ACCOUNT_NOT_FOUND": "Account not found.",
+    "GOAL_NOT_FOUND": "This goal is no longer available.",
+    "INVALID_AVATAR": "Choose a JPEG, PNG or WebP image up to 5 MB.",
+    "REQUEST_PARTICIPANT_INELIGIBLE": "The requester or a previous approver is no longer eligible to approve this request."
+  },
+  "goals": {
+    "title": "Goals",
+    "subtitle": "Add a goal and mark it complete when you reach it.",
+    "name": "Goal name",
+    "add": "Add goal",
+    "empty": "You have no goals yet."
+  },
+  "profile": {
+    "title": "Profile",
+    "avatarHelp": "Upload or replace your profile photo.",
+    "avatarFile": "Profile photo",
+    "saved": "Profile photo updated."
   }
 }

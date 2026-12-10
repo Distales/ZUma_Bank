@@ -5,7 +5,7 @@
     <InlineAlert v-if="notice" :message="notice" tone="success" />
     <form v-if="editing" class="panel recipient-form" @submit.prevent="saveRecipient">
       <label class="field"><span>{{ t('fields.label') }}</span><input v-model.trim="form.label" maxlength="80" required /></label>
-      <label class="field"><span>{{ t('fields.phone') }}</span><input v-model="form.phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" pattern="\+7[0-9]{10}" @blur="form.phone = formatPhoneInput(form.phone)" required /></label>
+      <label class="field"><span>{{ t('fields.phone') }}</span><PhoneField v-model="form.phone" required /></label>
       <div class="form-actions"><button class="button button--quiet" type="button" @click="editing = false">{{ t('common.cancel') }}</button><button class="button button--primary" type="submit" :disabled="saving">{{ saving ? t('common.loading') : t('common.save') }}</button></div>
     </form>
     <div v-if="loading" class="loading-panel">{{ t('common.loading') }}</div>
@@ -29,6 +29,7 @@ import { formatPhoneInput } from '../utils/format.js';
 import { PhAddressBook, PhPencilSimple, PhPlus, PhTrashSimple } from '@phosphor-icons/vue';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import PhoneField from '../components/PhoneField.vue';
 
 const { t } = useI18n();
 const recipients = ref([]);

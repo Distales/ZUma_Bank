@@ -14,9 +14,14 @@ function schema(name) {
   return ajv.compile({ components: contract.components, $ref: '#/components/schemas/' + name });
 }
 const actionValid = schema('AdminAction');
+const technicalActionValid = schema('TechnicalAction');
 const decisionValid = schema('DecisionInput');
 const adminValid = schema('CreateAdminInput');
 const uuidValid = ajv.compile({ type: 'string', format: 'uuid' });
+const userLookupValid = ajv.compile({
+  type: 'object', additionalProperties: false, required: ['identifier'],
+  properties: { identifier: { type: 'string', minLength: 1, maxLength: 64 } },
+});
 const pageValid = ajv.compile({
   type: 'object', additionalProperties: false,
   properties: {
@@ -77,11 +82,20 @@ export function createAdminRouter({ service, allowedOrigins }) {
   router.get('/admin/audit', async (req, res) => {
     res.json(await service.audit(req.user.id, options(req)));
   });
+  router.get('/admin/users', async (req, res) => {
+    const query = { ...req.query };
+    if (typeof query.identifier === 'string') query.identifier = query.identifier.trim();
+    validate(userLookupValid, query);
+    res.json(await service.lookupUser(req.user.id, query.identifier));
+  });
+  router.get('/technical/audit', async (req, res) => {
+    res.json(await service.developerAudit(req.user.id, options(req)));
+  });
   router.get('/technical/users', async (req, res) => {
     res.json(await service.listUsers(req.user.id, options(req)));
   });
   router.post('/technical/actions', async (req, res) => {
-    validate(actionValid, req.body);
+    validate(technicalActionValid, req.body);
     res.json(await service.technical(req.user.id, req.body, key(req)));
   });
   router.post('/technical/admins', async (req, res) => {

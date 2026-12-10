@@ -46,11 +46,6 @@
 .rates__label, .rates__values { display: flex; align-items: center; gap: 9px; }
 .rates__label { color: var(--ink); }
 .rates__values { flex-wrap: wrap; gap: 12px; }
-.landing-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 36px; padding: 24px max(var(--edge), calc((100vw - 1160px) / 2)); border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: .8rem; }
-.landing-footer span, .landing-footer nav { display: flex; align-items: center; gap: .5rem; }
-.landing-footer nav { flex-wrap: wrap; gap: 10px 23px; }
-.landing-footer a { text-decoration-color: transparent; }
-.landing-footer a:hover { text-decoration-color: currentColor; }
 
 @media (max-width: 900px) {
   .welcome__copy { width: min(48vw, 470px); margin-left: calc(var(--rail-width) + 1vw); }
