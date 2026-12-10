@@ -19,9 +19,12 @@
           <small>ID · <code>{{ user.id }}</code></small>
           <small>{{ label(user.blocked ? 'blocked' : 'active') }}</small>
         </div>
-        <button v-if="selectTarget === 'user' && user.role !== 'superadmin'" class="button button--quiet" type="button" @click="emit('select', user.id)">
-          {{ label('useUser') }}
-        </button>
+        <div class="lookup-actions">
+          <slot name="user-actions" :user="user" />
+          <button v-if="selectTarget === 'user' && user.role !== 'superadmin'" class="button button--quiet" type="button" @click="emit('select', user.id)">
+            {{ label('useUser') }}
+          </button>
+        </div>
       </div>
       <h3>{{ label('accountList') }}</h3>
       <ul v-if="user.accounts.length">
@@ -31,9 +34,12 @@
             <small>ID · <code>{{ account.id }}</code></small>
             <small>{{ label(account.status) }}<template v-if="account.isPrimary"> · {{ label('primary') }}</template> · {{ formatKzt(account.balanceMinor, locale) }}</small>
           </div>
-          <button v-if="selectTarget === 'account' && account.status !== 'closed' && user.role !== 'superadmin'" class="button button--quiet" type="button" @click="emit('select', account.id)">
-            {{ label('useAccount') }}
-          </button>
+          <div class="lookup-actions">
+            <slot name="account-actions" :user="user" :account="account" />
+            <button v-if="selectTarget === 'account' && account.status !== 'closed' && user.role !== 'superadmin'" class="button button--quiet" type="button" @click="emit('select', account.id)">
+              {{ label('useAccount') }}
+            </button>
+          </div>
         </li>
       </ul>
       <p v-else class="empty-copy">{{ label('noAccounts') }}</p>
@@ -93,6 +99,8 @@ onUnmounted(() => request?.abort());
 .lookup-form, .lookup-row { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
 .lookup-form .field { flex: 1 1 14rem; }
 .lookup-row { justify-content: space-between; align-items: center; padding-block: .6rem; border-top: 1px solid var(--line); }
+.lookup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lookup-actions:empty { display: none; }
 .lookup-result h3 { font-size: 1rem; margin-top: .8rem; }
 .lookup-result ul { list-style: none; margin: 0; padding: 0; }
 .lookup-identity { overflow-wrap: anywhere; min-width: 0; display: grid; gap: .2rem; }

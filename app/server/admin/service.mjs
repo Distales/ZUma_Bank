@@ -4,7 +4,7 @@ import { AdminError } from './errors.mjs';
 
 const lifetime = 24 * 60 * 60 * 1000;
 const staffRoles = ['admin', 'superadmin'];
-const technicalOnlyActions = new Set(['change_role', 'delete_account', 'delete_user']);
+const technicalOnlyActions = new Set(['change_role', 'delete_account', 'delete_user', 'open_account', 'set_account_balance']);
 
 function requireOrdinaryAction(action) {
   if (technicalOnlyActions.has(action.type)) throw new AdminError('FORBIDDEN', 403);
@@ -156,9 +156,10 @@ export function createAdminService({
         return tx.idempotent(actorId, 'technical.action', key, action, async () => {
           const operationId = randomUUID();
           await validateTarget(tx.client, action);
-          await executeAction(tx.client, action, { operationId, actorId, technical: true });
-          await tx.technicalAudit(actorId, action, operationId, clock());
-          return { operationId, status: 'executed' };
+          const result = await executeAction(tx.client, action, { operationId, actorId, technical: true });
+          const accountId = result?.accountId;
+          await tx.technicalAudit(actorId, accountId ? { ...action, accountId } : action, operationId, clock());
+          return { operationId, status: 'executed', ...(accountId && { accountId }) };
         });
       });
     },
