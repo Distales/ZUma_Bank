@@ -22,10 +22,20 @@
       <label class="field"><span>{{ t('fields.account') }}</span>
         <select v-model="sourceAccountId" required><option value="" disabled>{{ t('transfer.noAccounts') }}</option><option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.accountNumber }} · {{ formatKzt(account.balanceMinor, locale) }}</option></select>
       </label>
-      <label v-if="targetMode === 'phone'" class="field"><span>{{ t('fields.recipientPhone') }}</span>
-        <input v-model="recipientPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" pattern="\+7[0-9]{10}" list="saved-recipients" required @blur="recipientPhone = formatPhoneInput(recipientPhone)" />
-        <datalist id="saved-recipients"><option v-for="recipient in recipients" :key="recipient.id" :value="recipient.phone">{{ recipient.label }}</option></datalist>
-      </label>
+      <div v-if="targetMode === 'phone'" class="transfer-recipient">
+        <label class="field" for="transfer-recipient"><span>{{ t(selectedRecipient ? 'transfer.selectedRecipient' : 'fields.recipientPhone') }}</span>
+          <input v-if="selectedRecipient" id="transfer-recipient" :value="selectedRecipient.label" readonly />
+          <PhoneField v-else id="transfer-recipient" v-model="recipientPhone" required />
+        </label>
+        <button v-if="selectedRecipient" type="button" class="button button--quiet" @click="clearRecipient">{{ t('transfer.removeRecipient') }}</button>
+        <label v-else-if="recipients.length" class="field">
+          <span>{{ t('transfer.savedRecipients') }}</span>
+          <select :value="savedRecipientId" @change="selectRecipient($event.target.value)">
+            <option value="">{{ t('transfer.chooseSavedRecipient') }}</option>
+            <option v-for="recipient in recipients" :key="recipient.id" :value="recipient.id">{{ recipient.label }} · {{ recipient.phone }}</option>
+          </select>
+        </label>
+      </div>
       <label v-else class="field"><span>{{ t('transfer.toOwn') }}</span>
         <select v-model="targetAccountId" required><option value="" disabled>{{ t('transfer.chooseRecipient') }}</option><option v-for="account in ownTargets" :key="account.id" :value="account.id">{{ account.accountNumber }} · {{ formatKzt(account.balanceMinor, locale) }}</option></select>
       </label>
@@ -48,14 +58,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import { apiRequest, collectionItems, apiErrorCode } from '../api.js';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { apiRequest, collectionItems, nextCursor, apiErrorCode } from '../api.js';
 import { useI18n } from '../i18n/index.js';
 import { formatKzt, formatPhoneInput, parseKztToMinor } from '../utils/format.js';
 import { PhArrowRight, PhShieldCheck, PhWallet } from '@phosphor-icons/vue';
 import { loadClientAccounts } from '../utils/clientAccounts.js';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import PhoneField from '../components/PhoneField.vue';
 import { session } from '../state/session.js';
 
 const { t, locale } = useI18n();
@@ -65,6 +76,8 @@ const targetMode = ref('phone');
 const sourceAccountId = ref('');
 const targetAccountId = ref('');
 const recipientPhone = ref('');
+const savedRecipientId = ref('');
+const selectedRecipient = computed(() => recipients.value.find(item => item.id === savedRecipientId.value));
 const amount = ref('');
 const quote = ref(null);
 const quoteKey = ref('');
@@ -88,8 +101,8 @@ const ownTargets = computed(() => accounts.value.filter((account) => account.id 
 const amountMinor = computed(() => parseKztToMinor(amount.value));
 const target = computed(() => targetMode.value === 'own_account'
   ? { type: 'own_account', accountId: targetAccountId.value }
-  : { type: 'phone', phone: formatPhoneInput(recipientPhone.value) });
-const validDraft = computed(() => Boolean(sourceAccountId.value && amountMinor.value && (targetMode.value === 'own_account' ? targetAccountId.value : /^\+7\d{10}$/.test(target.value.phone))));
+  : { type: 'phone', phone: formatPhoneInput(selectedRecipient.value?.phone ?? recipientPhone.value) });
+const validDraft = computed(() => Boolean(sourceAccountId.value && amountMinor.value && (targetMode.value === 'own_account' ? targetAccountId.value : target.value.phone)));
 
 watch(currentDraftKey, () => { success.value = false; }, { flush: 'sync' });
 watch(sourceAccountId, () => {
@@ -109,7 +122,16 @@ async function load() {
     loading.value = false;
   }
   try {
-    recipients.value = collectionItems(await apiRequest('/recipients'));
+    const list = [];
+    let cursor = null;
+    do {
+      const params = new URLSearchParams({ limit: '100' });
+      if (cursor) params.set('cursor', cursor);
+      const page = await apiRequest('/recipients?' + params);
+      list.push(...collectionItems(page));
+      cursor = nextCursor(page);
+    } while (cursor);
+    recipients.value = list.filter(recipient => formatPhoneInput(recipient.phone));
   } catch {
     // The phone field also accepts a number without any saved contacts.
     recipients.value = [];
@@ -125,10 +147,19 @@ async function refreshAccounts() {
 function draftPayload() {
   return { sourceAccountId: sourceAccountId.value, target: target.value, amountMinor: amountMinor.value };
 }
+function selectRecipient(id) {
+  savedRecipientId.value = id;
+  recipientPhone.value = '';
+}
+async function clearRecipient() {
+  selectRecipient('');
+  await nextTick();
+  document.getElementById('transfer-recipient')?.focus();
+}
 function changeTargetMode(mode) {
   targetMode.value = mode;
   targetAccountId.value = '';
-  recipientPhone.value = '';
+  selectRecipient('');
   quote.value = null;
   quoteKey.value = '';
 }
@@ -168,7 +199,7 @@ async function createTransfer() {
     quote.value = null;
     quoteKey.value = '';
     amount.value = '';
-    recipientPhone.value = '';
+    selectRecipient('');
     success.value = true;
     // A refresh failure does not change the acknowledged outcome of the transfer.
     await refreshAccounts().catch(() => {});
@@ -189,3 +220,8 @@ function clearPendingTransfer() {
   try { sessionStorage.removeItem(pendingKey); } catch {}
 }
 </script>
+
+<style scoped>
+.transfer-recipient { display: grid; gap: .75rem; }
+.transfer-recipient > button { justify-self: start; }
+</style>

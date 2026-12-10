@@ -13,18 +13,36 @@ export async function resolveActor(client, actorId) {
   return result.rows[0] ?? null;
 }
 
-async function selectTarget(client, action) {
-  const accountTarget = Object.hasOwn(action, 'accountId');
-  const result = accountTarget
-    ? await client.query("SELECT a.user_id AS id FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.id=$1 AND u.role='client'", [action.accountId])
-    : await client.query("SELECT id FROM users WHERE id=$1 AND role IN ('client','admin')", [action.userId]);
+function requireApplicable(action, user, account) {
+  if (!user || user.deleted_at || user.role === 'superadmin' || (action.accountId && !account)) {
+    throw new AdminError('TARGET_NOT_FOUND', 404);
+  }
+  if (action.type === 'delete_user') return;
+  if (action.type === 'delete_account') {
+    if (account.status === 'closed') throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+    return;
+  }
+  if (user.blocked || (action.type === 'change_role' && user.role === action.newRole) ||
+      ((account || action.type === 'block_client') && user.role !== 'client')) {
+    throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+  }
+  if (account && account.status !== (action.type === 'unblock_account' ? 'blocked' : 'active')) {
+    throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+  }
+}
+
+async function findAccount(client, id, lock = false) {
+  if (!id) return undefined;
+  const result = await client.query(`SELECT user_id, status FROM accounts WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [id]);
   if (!result.rowCount) throw new AdminError('TARGET_NOT_FOUND', 404);
-  return result.rows[0].id;
+  return result.rows[0];
 }
 
 async function validateTarget(client, action) {
   if (!action.reason?.trim()) throw new AdminError('VALIDATION_FAILED', 422);
-  await selectTarget(client, action);
+  const account = await findAccount(client, action.accountId);
+  const result = await client.query('SELECT role, blocked, deleted_at FROM users WHERE id=$1', [account?.user_id ?? action.userId]);
+  requireApplicable(action, result.rows[0], account);
 }
 
 async function createStaff(client, input, role) {
@@ -38,34 +56,60 @@ async function createStaff(client, input, role) {
   return result.rows[0];
 }
 
+async function lockOwnedAccounts(client, ownerId) {
+  await client.query('SELECT id FROM accounts WHERE user_id=$1 ORDER BY id FOR UPDATE', [ownerId]);
+}
+
+async function closeAccount(client, ownerId, accountId) {
+  const account = await client.query("SELECT is_primary FROM accounts WHERE id=$1 AND status<>'closed'", [accountId]);
+  if (!account.rowCount) throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+  await client.query("UPDATE accounts SET status='closed', is_primary=false WHERE id=$1", [accountId]);
+  if (account.rows[0].is_primary) {
+    await client.query(`UPDATE accounts SET is_primary=true WHERE id=(
+      SELECT id FROM accounts WHERE user_id=$1 AND status='active' ORDER BY created_at,id LIMIT 1)`, [ownerId]);
+  }
+}
+
 async function executeAction(client, action, context) {
-  const ownerId = await selectTarget(client, action);
-  if (action.accountId) {
-    const owner = await client.query("SELECT role,blocked FROM users WHERE id=$1 FOR SHARE", [ownerId]);
-    if (owner.rows[0]?.role !== 'client') throw new AdminError('TARGET_NOT_FOUND', 404);
-    if (owner.rows[0].blocked) throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+  if (['change_role', 'delete_user', 'delete_account'].includes(action.type) && !context.technical) {
+    throw new AdminError('FORBIDDEN', 403);
+  }
+  const account = await findAccount(client, action.accountId);
+  const ownerId = account?.user_id ?? action.userId;
+  const ownerLock = account && action.type !== 'delete_account' ? 'FOR SHARE' : 'FOR UPDATE';
+  const result = await client.query(`SELECT role, blocked, deleted_at FROM users WHERE id=$1 ${ownerLock}`, [ownerId]);
+  const current = ownerLock === 'FOR SHARE' ? await findAccount(client, action.accountId, true) : account;
+  requireApplicable(action, result.rows[0], current);
+
+  if (account && action.type !== 'delete_account') {
     if (['credit_account', 'debit_account'].includes(action.type)) {
       return executeAdminMoneyAction(client, action, context);
     }
     const status = action.type === 'block_account' ? 'blocked' : 'active';
-    const result = await client.query("UPDATE accounts SET status=$2 WHERE id=$1 AND status<>$2 RETURNING id",
-      [action.accountId, status]);
-    if (!result.rowCount) throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+    const updated = await client.query('UPDATE accounts SET status=$2 WHERE id=$1 AND status=$3 RETURNING id',
+      [action.accountId, status, status === 'active' ? 'blocked' : 'active']);
+    if (!updated.rowCount) throw new AdminError('ACTION_NOT_APPLICABLE', 409);
     return;
   }
 
-  const target = await client.query('SELECT id,role,blocked FROM users WHERE id=$1 FOR UPDATE', [ownerId]);
-  const user = target.rows[0];
-  if (!user || !['client', 'admin'].includes(user.role)) throw new AdminError('TARGET_NOT_FOUND', 404);
-  if (user.blocked || (action.type === 'block_client' && user.role !== 'client') ||
-      (action.type === 'change_role' && user.role === action.newRole)) {
-    throw new AdminError('ACTION_NOT_APPLICABLE', 409);
+  // Use the ledger's account lock order so closure and any concurrent transfer
+  // observe either the active account or the completed closure.
+  await lockOwnedAccounts(client, ownerId);
+  if (action.type === 'delete_account') return closeAccount(client, ownerId, action.accountId);
+  if (action.type === 'delete_user') {
+    await client.query("UPDATE accounts SET status='closed', is_primary=false WHERE user_id=$1", [ownerId]);
+    await client.query(`UPDATE users SET blocked=true, deleted_at=now(), role='client', phone=NULL,
+      username='@deleted:' || id::text, first_name='', last_name='', password_hash='' WHERE id=$1`, [ownerId]);
+    await client.query('DELETE FROM sessions WHERE user_id=$1', [ownerId]);
+    await client.query('DELETE FROM auth_challenges WHERE user_id=$1', [ownerId]);
+    await client.query('DELETE FROM saved_recipients WHERE user_id=$1', [ownerId]);
+    await client.query('DELETE FROM user_avatars WHERE user_id=$1', [ownerId]);
+    await client.query('DELETE FROM client_goals WHERE user_id=$1', [ownerId]);
+    return;
   }
-  // Transfers lock accounts before writing. A recipient blocked or promoted concurrently
-  // can therefore be rechecked under the same account lock in the transfer transaction.
-  await client.query('SELECT id FROM accounts WHERE user_id=$1 ORDER BY id FOR UPDATE', [ownerId]);
+
   if (action.type === 'block_client') await client.query('UPDATE users SET blocked=true WHERE id=$1', [ownerId]);
-  else await client.query('UPDATE users SET role=$2 WHERE id=$1', [ownerId, action.newRole]);
+  if (action.type === 'change_role') await client.query('UPDATE users SET role=$2 WHERE id=$1', [ownerId, action.newRole]);
   await client.query('DELETE FROM sessions WHERE user_id=$1', [ownerId]);
   await client.query("UPDATE auth_challenges SET used_at=now() WHERE user_id=$1 AND purpose='password_reset' AND used_at IS NULL", [ownerId]);
 }

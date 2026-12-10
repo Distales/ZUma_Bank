@@ -20,6 +20,8 @@ import { createTransferController } from './controllers/transfer-controller.mjs'
 import { createRecipientController } from './controllers/recipient-controller.mjs';
 import { createApiRouter } from './routes/api.mjs';
 import { createLearningJwtRouter } from './routes/learning-jwt.mjs';
+import { createPersonalRouter } from './routes/personal.mjs';
+import { createProductsRouter } from './routes/products.mjs';
 
 const spec = JSON.parse(readFileSync(new URL('../../docs/openapi.json', import.meta.url)));
 const declaredRoutes = Object.entries(spec.paths).map(([path, operations]) => ({
@@ -165,6 +167,11 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
       res.off('close', cancel);
     }
   });
+  app.post('/api/v1/notifications/read', session, clientOnly, async (req, res) => {
+    res.json(await pollNotifications.markRead(req.user.id, req.body));
+  });
+  app.use('/api/v1/products', session, clientOnly, createProductsRouter({ pool }));
+  app.use('/api/v1', createPersonalRouter({ pool, session, clientOnly }));
   app.use('/api/v1', api);
   const staffApi = adminRouter ?? createBankAdminRouter({ pool, allowedOrigins });
   // The module's router expects paths beginning /admin or /technical and
@@ -185,6 +192,7 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
       },
     });
   });
+  app.get('/learning/goals.html', (_req, res) => res.redirect(302, '/goals'));
   const entryPath = join(frontendDir, 'index.html');
   if (existsSync(entryPath)) {
     if (turnstileSiteKey && !/^[A-Za-z0-9_-]+$/.test(turnstileSiteKey)) throw new Error('Invalid Turnstile site key');
