@@ -9,14 +9,14 @@ export function formatKzt(minor = 0, locale = 'ru') {
   return `${wholeText}${decimalSeparator}${tiyn} ₸`;
 }
 
-export function parseKztToMinor(input) {
+export function parseKztToMinor(input, { allowZero = false } = {}) {
   const value = String(input).trim().replace(/\s/g, '').replace(',', '.');
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
   const [wholeText, fractionText = ''] = value.split('.');
   const whole = Number(wholeText);
   if (!Number.isSafeInteger(whole)) return null;
   const minor = whole * 100 + Number(fractionText.padEnd(2, '0'));
-  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+  return Number.isSafeInteger(minor) && (minor > 0 || (allowZero && minor === 0)) ? minor : null;
 }
 
 export function formatDate(date, locale = 'ru') {
