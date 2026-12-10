@@ -26,11 +26,4 @@ export function formatDate(date, locale = 'ru') {
   return new Intl.DateTimeFormat(localeTags[locale] || localeTags.ru, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 
-export function formatPhoneInput(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('8') && digits.length === 11) return `+7${digits.slice(1)}`;
-  if (digits.startsWith('7')) return `+${digits.slice(0, 11)}`;
-  if (digits.length <= 10) return `+7${digits}`;
-  return `+${digits.slice(0, 11)}`;
-}
+export { formatPhoneInput } from '../../shared/phone.mjs';

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { isKazakhstanPhone } from '../shared/phone.mjs';
 import { ServiceError } from './auth-service.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const phonePattern = /^\+7[067]\d{9}$/;
+
 
 function fail(code, status = 422) {
   throw new ServiceError(code, status);
@@ -10,7 +11,7 @@ function fail(code, status = 422) {
 
 function validateRecipient(value) {
   const label = typeof value?.label === 'string' ? value.label.trim() : '';
-  if (!label || label.length > 80 || typeof value.phone !== 'string' || !phonePattern.test(value.phone) ||
+  if (!label || label.length > 80 || !isKazakhstanPhone(value.phone) ||
       Object.keys(value).some((key) => !['label', 'phone'].includes(key))) {
     fail('VALIDATION_FAILED');
   }

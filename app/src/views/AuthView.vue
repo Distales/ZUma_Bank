@@ -39,7 +39,7 @@
           <template v-else-if="stage === 'form'">
             <label class="entry-field" for="phone">
               <span>{{ t('fields.phone') }}</span>
-              <input id="phone" v-model.trim="form.phone" name="tel" type="tel" autocomplete="tel" placeholder="+7 (700) 000 00 00" required @blur="normalizePhoneField" />
+              <PhoneField id="phone" v-model="form.phone" name="tel" :allow-legacy="mode === 'recover'" required />
             </label>
             <template v-if="mode === 'register'">
               <AuthPassword v-model="form.password" id="password" :label="t('fields.password')" :placeholder="copy.passwordHint" />
@@ -121,6 +121,8 @@ import AuthPassword from '../components/AuthPassword.vue';
 import SiteHeader from '../components/SiteHeader.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 import TurnstileWidget from '../components/TurnstileWidget.vue';
+import PhoneField from '../components/PhoneField.vue';
+import { formatPhoneInput } from '../utils/format.js';
 import { apiRequest, apiErrorCode } from '../api.js';
 import { session } from '../state/session.js';
 import { useI18n } from '../i18n/index.js';
@@ -193,26 +195,19 @@ function goBack() {
   moveTo(mode.value === 'register' && stage.value === 'verify' ? 'identity' : 'form');
 }
 
-function normalizePhoneField() {
-  const value = form.value.phone;
-  if (!/^[+\d\s()-]+$/.test(value)) return;
-  const digits = value.replace(/\D/g, '');
-  if (digits.length === 10) form.value.phone = '+7' + digits;
-  if (digits.length === 11 && /^[78]/.test(digits)) form.value.phone = '+7' + digits.slice(1);
-}
-
 function validPassword(value) {
   return Array.from(value).length >= 8 && new TextEncoder().encode(value).length <= 72;
 }
 
 function validateFields() {
   if (mode.value !== 'login' && stage.value === 'form') {
-    normalizePhoneField();
-    if (!/^\+7[067]\d{9}$/.test(form.value.phone)) {
+    const phone = formatPhoneInput(form.value.phone, { allowLegacy: mode.value === 'recover' });
+    if (!phone) {
       document.getElementById('phone')?.focus();
       errorCode.value = 'INVALID_PHONE';
       return false;
     }
+    form.value.phone = phone;
   }
   const setsPassword = mode.value === 'register' && stage.value === 'form';
   const resetsPassword = mode.value === 'recover' && stage.value === 'verify';

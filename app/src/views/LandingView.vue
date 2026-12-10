@@ -48,15 +48,6 @@
         </div>
       </section>
     </main>
-    <footer class="landing-footer">
-      <span><PhLeaf :size="18" weight="light" /> {{ t('brand.school') }}</span>
-      <nav :aria-label="t('brand.school')">
-        <a href="/team.html">{{ t('landing.teamPage') }}</a>
-        <a href="/learning/goals.html">{{ t('landing.learningWidget') }}</a>
-        <a href="/learning/validators.html">{{ t('landing.validationDemo') }}</a>
-        <a href="/learning/access.html">JWT</a>
-      </nav>
-    </footer>
   </div>
 </template>
 
