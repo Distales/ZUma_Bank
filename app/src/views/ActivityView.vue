@@ -6,7 +6,10 @@
     <CabinetFetchNotice v-else-if="errorCode && !entries.length" :code="errorCode" @retry="load()" />
     <section v-else-if="entries.length" class="panel activity-panel" :aria-label="t('activity.title')">
       <button v-for="entry in entries" :key="entry.id" type="button" class="activity-row" aria-haspopup="dialog" @click="openReceipt(entry)">
-        <span class="activity-row__icon" :class="entry.direction === 'credit' ? 'activity-row__icon--in' : 'activity-row__icon--out'" aria-hidden="true">
+        <UserAvatar v-if="counterpartyAvatar(entry)" :src="counterpartyAvatar(entry)">
+          <component :is="entry.direction === 'credit' ? PhArrowDownLeft : PhArrowUpRight" :size="20" />
+        </UserAvatar>
+        <span v-else class="activity-row__icon" :class="entry.direction === 'credit' ? 'activity-row__icon--in' : 'activity-row__icon--out'" aria-hidden="true">
           <component :is="entry.direction === 'credit' ? PhArrowDownLeft : PhArrowUpRight" :size="20" />
         </span>
         <span class="activity-row__main">
@@ -32,6 +35,7 @@
           </form>
         </header>
         <p v-if="selected.kind !== 'transfer'" class="activity-receipt__type">{{ operationTitle(selected) }}</p>
+        <UserAvatar v-else-if="counterpartyAvatar(selected)" :src="counterpartyAvatar(selected)" :name="counterparty(selected) || ''" />
         <dl class="activity-receipt__data">
           <div><dt>{{ t('activity.amount') }}</dt><dd class="activity-receipt__sum">{{ signedAmount(selected) }}</dd></div>
           <div><dt>{{ t('transfer.fee') }}</dt><dd>{{ formatKzt(selected.receipt.feeMinor, locale) }}</dd></div>
@@ -58,6 +62,7 @@ import { formatKzt, formatDate } from '../utils/format.js';
 import { PhArrowDownLeft, PhArrowRight, PhArrowUpRight, PhCaretRight, PhClockCounterClockwise, PhX } from '@phosphor-icons/vue';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import UserAvatar from '../components/UserAvatar.vue';
 
 const { t, locale } = useI18n();
 const entries = ref([]);
@@ -68,6 +73,10 @@ const errorCode = ref('');
 const errorMessage = computed(() => errorCode.value ? t(`errors.${errorCode.value}`) : '');
 const selected = ref(null);
 const receiptDialog = ref(null);
+
+function counterpartyAvatar(entry) {
+  if (['incoming', 'outgoing'].includes(entry.receipt.direction)) return `/api/v1/transactions/${entry.operationId}/avatar`;
+}
 
 const directionKeys = {
   incoming: 'activity.incomingTransfer',

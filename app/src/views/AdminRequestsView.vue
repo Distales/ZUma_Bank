@@ -10,7 +10,7 @@
       <label class="field"><span>{{ t('fields.action') }}</span><select v-model="form.type"><option value="block_account">{{ t('admin.blockAccount') }}</option><option value="unblock_account">{{ t('admin.unblockAccount') }}</option><option value="credit_account">{{ t('admin.credit') }}</option><option value="debit_account">{{ t('admin.debit') }}</option><option value="block_client">{{ t('admin.blockClient') }}</option></select></label>
       <label v-if="form.type.includes('account')" class="field"><span>{{ label('account') }} · UUID</span><input v-model.trim="form.accountId" required /></label>
       <label v-if="form.type === 'block_client'" class="field"><span>{{ t('fields.targetId') }} · UUID</span><input v-model.trim="form.userId" required /></label>
-      <label v-if="form.type === 'credit_account' || form.type === 'debit_account'" class="field"><span>{{ t('fields.amount') }}</span><div class="money-input"><input v-model="form.amount" inputmode="decimal" placeholder="0,00" required /><span>₸</span></div></label>
+      <label v-if="form.type === 'credit_account' || form.type === 'debit_account'" class="field"><span>{{ t('fields.amount') }}</span><div class="money-input"><MoneyField v-model="form.amount" placeholder="0,00" required /><span>₸</span></div></label>
       <label class="field"><span>{{ t('fields.reason') }}</span><textarea v-model.trim="form.reason" rows="3" maxlength="500" required /></label>
       <p class="section-note">{{ t('admin.approvalRule') }}</p>
       <div class="form-actions"><button class="button button--quiet" type="button" @click="showCreate = false">{{ t('common.cancel') }}</button><button class="button button--primary" type="submit" :disabled="creating">{{ creating ? t('common.loading') : t('admin.create') }}</button></div>
@@ -55,6 +55,7 @@ import { formatKzt, formatDate, parseKztToMinor } from '../utils/format.js';
 import { PhArrowRight, PhCheck, PhIdentificationCard, PhListChecks, PhPlus, PhUser, PhWallet, PhX } from '@phosphor-icons/vue';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import MoneyField from '../components/MoneyField.vue';
 import AdminUserLookup from '../components/AdminUserLookup.vue';
 
 const { t, locale } = useI18n();

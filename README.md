@@ -2,7 +2,7 @@
 
 Учебный веб-банк для Казахстана. В кабинете можно открыть счёт в тенге, перевести учебные деньги и посмотреть историю операций. Интерфейс доступен на русском, казахском и английском. Светлая и тёмная темы используют один пейзаж с дюнами, восходом и закатом солнца и луны.
 
-[Открыть сайт](https://zuma-bank.onrender.com/) · [Регистрация](https://zuma-bank.onrender.com/register) · [Команда банка](https://zuma-bank.onrender.com/team.html) · [Документация проекта](https://github.com/Distales/ZUma_Bank/tree/release/full-project/docs)
+[Открыть сайт](https://zuma-bank.onrender.com/) · [Регистрация](https://zuma-bank.onrender.com/register) · [Команда банка](https://zuma-bank.onrender.com/team) · [Документация проекта](https://github.com/Distales/ZUma_Bank/tree/release/full-project/docs)
 
 Для регистрации используйте вымышленные данные и отдельный пароль. Коды подтверждения показываются на экране. Балансы и переводы учебные.
 

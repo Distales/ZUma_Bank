@@ -36,12 +36,12 @@
             <fieldset class="product-fields" :disabled="busy">
               <label class="field">
                 <span>{{ p(amountLabels[kind]) }}</span>
-                <input v-model="fields.amount" inputmode="decimal" maxlength="24" required />
+                <MoneyField v-model="fields.amount" maxlength="24" required />
                 <small>{{ p('terms', { min: money(product.minAmountMinor), max: money(product.maxAmountMinor) }) }}</small>
               </label>
               <label v-if="kind === 'mortgage'" class="field">
                 <span>{{ p('downPayment') }}</span>
-                <input v-model="fields.downPayment" inputmode="decimal" maxlength="24" required />
+                <MoneyField v-model="fields.downPayment" maxlength="24" required />
                 <small>{{ p('downPaymentHelp', { rate: productRate(product.minDownPaymentBps, locale), min: money(product.minPrincipalMinor) }) }}</small>
               </label>
               <label class="field">
@@ -66,7 +66,10 @@
           <InlineAlert :message="errorText(quoteError)" />
         </section>
         <section class="panel product-result" aria-labelledby="product-result">
-          <h2 id="product-result">{{ p('result') }}</h2>
+          <header class="product-result-header">
+            <h2 id="product-result">{{ p('result') }}</h2>
+            <button v-if="quote && quote.terms.kind !== 'deposit'" class="button button--quiet" type="button" @click="printCalculation(quote)">{{ p('savePdf') }}</button>
+          </header>
           <template v-if="quote">
             <ProductProjection :result="quote" />
             <div class="product-actions">
@@ -102,6 +105,7 @@
             <p v-if="detailLoading" class="section-note" role="status">{{ t('common.loading') }}</p>
             <CabinetFetchNotice v-if="detailError" :code="detailError" @retry="loadApplication(item.id)" />
             <template v-if="detail">
+              <button v-if="detail.terms.kind !== 'deposit'" class="button button--quiet" type="button" @click="printCalculation(detail)">{{ p('savePdf') }}</button>
               <p v-if="detail.terms.kind === 'mortgage'" class="section-note">
                 {{ p('propertyPrice') }} {{ money(detail.terms.amountMinor) }} ·
                 {{ p('downPayment') }} {{ money(detail.terms.downPaymentMinor) }}
@@ -116,15 +120,30 @@
         {{ historyLoading ? t('common.loading') : p('more') }}
       </button>
     </section>
+    <Teleport to="body">
+      <article v-if="printResult" class="calculation-print" :lang="locale">
+        <header>
+          <p>ZUma Bank</p>
+          <h1>{{ p(printResult.terms.kind) }} · {{ p('result') }}</h1>
+          <p>{{ p('months', { count: printResult.terms.termMonths }) }} · {{ p(printResult.terms.repaymentMethod) }}</p>
+          <p v-if="printResult.terms.kind === 'mortgage'">
+            {{ p('propertyPrice') }} {{ money(printResult.terms.amountMinor) }} · {{ p('downPayment') }} {{ money(printResult.terms.downPaymentMinor) }}
+          </p>
+          <p>{{ p('loanAssumption') }}</p>
+        </header>
+        <ProductProjection :result="printResult" />
+      </article>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { PhBank, PhHouseLine, PhPiggyBank } from '@phosphor-icons/vue';
 import { apiErrorCode, apiRequest } from '../api.js';
 import CabinetFetchNotice from '../components/CabinetFetchNotice.vue';
 import InlineAlert from '../components/InlineAlert.vue';
+import MoneyField from '../components/MoneyField.vue';
 import ProductProjection from '../components/ProductProjection.vue';
 import { useI18n } from '../i18n/index.js';
 import { p, productDay, productRate } from '../i18n/products.js';
@@ -145,6 +164,7 @@ const catalog = ref([]);
 const catalogError = ref('');
 const product = computed(() => catalog.value.find(item => item.kind === kind.value));
 const quote = ref(null);
+const printResult = ref(null);
 const quoteError = ref('');
 const saveError = ref('');
 const calculating = ref(false);
@@ -162,6 +182,23 @@ const storageKey = `zuma.products.pending.${session.user?.id}`;
 let saveRequest;
 let historyGeneration = 0;
 let historyFailedCursor;
+
+async function printCalculation(result) {
+  if (printResult.value) return;
+  printResult.value = result;
+  await nextTick();
+  if (!printResult.value) return;
+  document.body.classList.add('printing-calculation');
+  window.addEventListener('afterprint', finishPrint, { once: true });
+  window.print();
+}
+
+function finishPrint() {
+  window.removeEventListener('afterprint', finishPrint);
+  document.body.classList.remove('printing-calculation');
+  printResult.value = null;
+}
+onUnmounted(finishPrint);
 
 try {
   saveRequest = JSON.parse(sessionStorage.getItem(storageKey));
@@ -331,6 +368,8 @@ onMounted(() => {
 .product-fields button { justify-self: start; }
 .product-assumption { margin: .75rem 0 0; }
 .product-actions { margin-top: .85rem; }
+.product-result-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem 1rem; margin-bottom: .75rem; }
+.product-result-header h2 { margin: 0; }
 .product-actions p { margin: 0; font-size: .86rem; }
 .product-applications { display: grid; gap: .6rem; list-style: none; margin: 0 0 .75rem; padding: 0; }
 .product-applications li { min-width: 0; border: 1px solid var(--line); border-radius: .65rem; padding: .7rem .8rem; }
@@ -341,5 +380,27 @@ onMounted(() => {
 .application-detail p { margin: 0; }
 @media (max-width: 920px) {
   .products-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<style>
+.calculation-print { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body.printing-calculation { margin: 0; background: white; color: black; }
+  body.printing-calculation > :not(.calculation-print) { display: none !important; }
+  .calculation-print {
+    display: block; color-scheme: light; color: black; font: 10pt/1.4 Arial, sans-serif;
+    --surface: white; --canvas: white; --muted: #333; --line: #bbb;
+  }
+  .calculation-print h1 { margin: 0; color: black; font-size: 20pt; }
+  .calculation-print header { break-inside: avoid; }
+  .calculation-print header p { margin: 0 0 .4em; }
+  .calculation-print .projection-metrics { margin-block-start: 1em; }
+  .calculation-print .projection-metrics > div, .calculation-print tr { break-inside: avoid; }
+  .calculation-print .projection-schedule summary { list-style: none; }
+  .calculation-print .schedule-scroll { max-height: none; overflow: visible; }
+  .calculation-print .schedule-scroll thead { position: static; }
+  .calculation-print .schedule-scroll :is(th, td) { padding: .28rem .32rem; white-space: normal; }
 }
 </style>
