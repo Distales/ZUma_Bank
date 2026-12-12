@@ -10,6 +10,7 @@ import { createAuthService, ServiceError } from './auth-service.mjs';
 import { createAccountService } from './account-service.mjs';
 import { createTransferService, recordInitialGrant } from './transfer-service.mjs';
 import { createRecipientService } from './recipient-service.mjs';
+import { publicPageAliases } from '../shared/page-paths.mjs';
 import { createRatesService } from './rates-service.mjs';
 import { createBankAdminRouter } from './admin-adapters.mjs';
 import { createNotificationService } from './notification-service.mjs';
@@ -192,7 +193,7 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
       },
     });
   });
-  app.get('/learning/goals.html', (_req, res) => res.redirect(302, '/goals'));
+  app.use(publicPageAliases);
   const entryPath = join(frontendDir, 'index.html');
   if (existsSync(entryPath)) {
     if (turnstileSiteKey && !/^[A-Za-z0-9_-]+$/.test(turnstileSiteKey)) throw new Error('Invalid Turnstile site key');
@@ -200,8 +201,7 @@ export function createApp({ pool, loadUser, adminRouter, recordInitialGrant: rec
     const entryHtml = readFileSync(entryPath, 'utf8').replace('</head>', publicConfig + '</head>');
     const privateEntryHtml = entryHtml.replace(/\s*<link[^>]+rel="canonical"[^>]*>/, '');
     const sendEntry = (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(entryHtml);
-    app.get(['/', '/index.html'], sendEntry);
-    app.get('/666', (_req, res) => res.sendFile(join(frontendDir, '666', 'index.html')));
+    app.get('/', sendEntry);
     app.use(express.static(frontendDir, { index: false, redirect: false }));
     app.get('/{*page}', (req, res, next) => {
       if (!req.accepts('html') || req.path.includes('.') || /^\/(?:api|assets|learning|ui|666)(?:\/|$)/.test(req.path)) return next();

@@ -4,7 +4,7 @@ import { ServiceError } from '../auth-service.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const pngMagic = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const validGoalId = (value) => uuid.test(value) && value.length === 36;
+const validId = (value) => uuid.test(value) && value.length === 36;
 
 function validateAvatar(image) {
   if (!Buffer.isBuffer(image) || image.length < 45 || !image.subarray(0, 8).equals(pngMagic)
@@ -34,7 +34,7 @@ export function createPersonalRouter({ pool, session, clientOnly }) {
     res.status(201).json(rows[0]);
   });
   router.patch('/goals/:id', session, clientOnly, async (req, res) => {
-    if (!validGoalId(req.params.id) || typeof req.body?.completed !== 'boolean' || Object.keys(req.body).length !== 1) {
+    if (!validId(req.params.id) || typeof req.body?.completed !== 'boolean' || Object.keys(req.body).length !== 1) {
       throw new ServiceError('VALIDATION_FAILED', 422);
     }
     const { rows } = await pool.query(
@@ -45,7 +45,7 @@ export function createPersonalRouter({ pool, session, clientOnly }) {
     res.json(rows[0]);
   });
   router.delete('/goals/:id', session, clientOnly, async (req, res) => {
-    if (!validGoalId(req.params.id)) throw new ServiceError('VALIDATION_FAILED', 422);
+    if (!validId(req.params.id)) throw new ServiceError('VALIDATION_FAILED', 422);
     const { rowCount } = await pool.query('DELETE FROM client_goals WHERE user_id=$1 AND id=$2', [req.user.id, req.params.id]);
     if (!rowCount) throw new ServiceError('GOAL_NOT_FOUND', 404);
     res.status(204).end();
@@ -54,6 +54,30 @@ export function createPersonalRouter({ pool, session, clientOnly }) {
     const { rows } = await pool.query('SELECT image FROM user_avatars WHERE user_id=$1', [req.user.id]);
     if (!rows.length) return res.status(204).end();
     res.type('image/png').send(rows[0].image);
+  });
+  router.get('/recipients/:id/avatar', session, clientOnly, async (req, res) => {
+    if (!validId(req.params.id)) return res.status(404).end();
+    const { rows: [avatar] } = await pool.query(
+      `SELECT photo.image FROM saved_recipients r
+      JOIN users u ON u.phone=r.phone AND u.role='client' AND NOT u.blocked
+      JOIN user_avatars photo ON photo.user_id=u.id
+      WHERE r.id=$1 AND r.user_id=$2`, [req.params.id, req.user.id],
+    );
+    if (!avatar) return res.status(404).end();
+    res.type('image/png').send(avatar.image);
+  });
+  router.get('/transactions/:id/avatar', session, clientOnly, async (req, res) => {
+    if (!validId(req.params.id)) return res.status(404).end();
+    const { rows: [avatar] } = await pool.query(
+      `SELECT photo.image FROM bank_operations o
+      JOIN accounts source ON source.id=o.source_account_id
+      JOIN accounts target ON target.id=o.target_account_id
+      JOIN user_avatars photo ON photo.user_id=CASE WHEN source.user_id=$2 THEN target.user_id ELSE source.user_id END
+      WHERE o.id=$1 AND o.kind='transfer' AND o.target_type='phone' AND $2 IN (source.user_id, target.user_id)`,
+      [req.params.id, req.user.id],
+    );
+    if (!avatar) return res.status(404).end();
+    res.type('image/png').send(avatar.image);
   });
   router.put('/me/avatar', session, express.raw({ type: 'image/png', limit: '256kb' }), async (req, res) => {
     if (!req.is('image/png')) throw new ServiceError('INVALID_AVATAR', 422);

@@ -9,6 +9,11 @@ export function formatKzt(minor = 0, locale = 'ru') {
   return `${wholeText}${decimalSeparator}${tiyn} ₸`;
 }
 
+export function groupMoneyInput(input) {
+  const value = String(input).replace(/\s/g, '');
+  return value.replace(/^\d+(?=([.,]\d*)?$)/, whole => whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' '));
+}
+
 export function parseKztToMinor(input, { allowZero = false } = {}) {
   const value = String(input).trim().replace(/\s/g, '').replace(',', '.');
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;

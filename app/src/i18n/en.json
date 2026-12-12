@@ -141,6 +141,7 @@
     "openSuccess": "Account opened"
   },
   "transfer": {
+    "saveRecipient": "Save this recipient?",
     "pending": "The transfer was submitted. Confirm its outcome before starting another transfer.",
     "retryPending": "Check the transfer outcome",
     "title": "New transfer",
@@ -333,6 +334,10 @@
     "empty": "You have no goals yet."
   },
   "profile": {
+    "crop": "Adjust photo crop",
+    "zoom": "Zoom",
+    "horizontal": "Horizontal position",
+    "vertical": "Vertical position",
     "title": "Profile",
     "avatarHelp": "Upload or replace your profile photo.",
     "avatarFile": "Profile photo",

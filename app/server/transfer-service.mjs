@@ -38,7 +38,7 @@ function validateDraft(draft) {
     fail('VALIDATION_FAILED');
   if (
     draft.target.type === 'phone' &&
-    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !isKazakhstanPhone(draft.target.phone))
+    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !isKazakhstanPhone(draft.target.phone, { allowLegacy: true }))
   )
     fail('VALIDATION_FAILED');
   if (
@@ -84,7 +84,8 @@ async function resolveAccounts(client, userId, draft) {
   } else {
     if (draft.target.phone === owner.rows[0].phone) fail('SELF_PHONE_TRANSFER');
     const found = await client.query(
-      `SELECT a.* FROM users u JOIN accounts a ON a.user_id=u.id
+      `SELECT a.*, concat_ws(' ', u.first_name, u.last_name) AS recipient_name
+      FROM users u JOIN accounts a ON a.user_id=u.id
       WHERE u.phone=$1 AND u.role='client' AND NOT u.blocked AND a.is_primary`,
       [draft.target.phone],
     );
@@ -106,9 +107,16 @@ export function createTransferService(pool) {
     async quote(userId, draft) {
       validateDraft(draft);
       return inTransaction(pool, async (client) => {
-        const { source } = await resolveAccounts(client, userId, draft);
+        const { source, target } = await resolveAccounts(client, userId, draft);
         const q = quote(draft.amountMinor, draft.target.type);
         if (jsonInt(source.balance_minor) < q.totalDebitMinor) fail('INSUFFICIENT_FUNDS', 409);
+        if (draft.target.type === 'phone') {
+          const { rows: [avatar] } = await client.query('SELECT image FROM user_avatars WHERE user_id=$1', [target.user_id]);
+          q.recipient = {
+            name: target.recipient_name,
+            avatar: avatar ? `data:image/png;base64,${Buffer.from(avatar.image).toString('base64')}` : null,
+          };
+        }
         return q;
       });
     },
@@ -129,6 +137,7 @@ export function createTransferService(pool) {
           return prior.rows[0].response;
         }
         let { source, target } = await resolveAccounts(client, userId, draft);
+        const recipientName = target.recipient_name;
         const q = quote(draft.amountMinor, draft.target.type);
         if (q.feeMinor !== expectedFeeMinor) fail('QUOTE_CHANGED', 409);
         const sourceBalance = jsonInt(source.balance_minor);
@@ -200,6 +209,7 @@ export function createTransferService(pool) {
           targetType: draft.target.type,
           status: 'completed',
           createdAt: created.rows[0].created_at.toISOString(),
+          ...(recipientName ? { recipientName } : {}),
         };
         await client.query('UPDATE bank_operations SET response=$2 WHERE id=$1', [id, response]);
         return response;

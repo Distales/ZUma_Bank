@@ -2,28 +2,32 @@
   <section class="page-content page-content--narrow">
     <header class="page-heading"><h1>{{ t('technical.title') }}</h1><p>{{ t('technical.subtitle') }}</p></header>
     <div class="technical-note"><PhShieldCheck :size="19" aria-hidden="true" /> {{ t('technical.notice') }}</div>
-    <TechnicalUserList :revision="usersRevision" @select="selectUser" />
-    <AdminUserLookup :selected-user="selectedUser" :revision="lookupRevision" :select-target="accountTarget ? 'account' : 'user'" @select="fillTarget">
+    <TechnicalUserList :revision="usersRevision" @select="prepareAction($event)" />
+    <AdminUserLookup :revision="lookupRevision">
       <template #user-actions="{ user }">
-        <button v-if="user.role === 'client' && !user.blocked" class="button button--quiet" type="button" :disabled="busy" @click="prepareAction('open_account', user.id)">
+        <button v-if="user.role !== 'superadmin'" class="button button--quiet" type="button" aria-haspopup="dialog" :disabled="busy" @click="prepareAction(user)">
+          {{ t('technical.runAction') }}
+        </button>
+        <button v-if="user.role === 'client' && !user.blocked" class="button button--quiet" type="button" :disabled="busy" @click="prepareAction(user, 'open_account')">
           {{ label('open_account') }}
         </button>
       </template>
       <template #account-actions="{ user, account }">
-        <button v-if="user.role === 'client' && !user.blocked && account.status === 'active'" class="button button--quiet" type="button" :disabled="busy" @click="prepareAction('set_account_balance', user.id, account.id)">
+        <button v-if="user.role === 'client' && !user.blocked && account.status === 'active'" class="button button--quiet" type="button" :disabled="busy" @click="prepareAction(user, 'set_account_balance', account.id)">
           {{ label('set_account_balance') }}
         </button>
-        <button v-if="user.role !== 'superadmin' && account.status !== 'closed'" class="button button--danger" type="button" :disabled="busy" @click="prepareAction('delete_account', user.id, account.id)">
+        <button v-if="user.role !== 'superadmin' && account.status !== 'closed'" class="button button--danger" type="button" :disabled="busy" @click="prepareAction(user, 'delete_account', account.id)">
           {{ label('deleteAccount') }}
         </button>
       </template>
     </AdminUserLookup>
-    <section class="panel technical-panel">
-      <div class="section-heading"><div><h2 ref="actionHeading" tabindex="-1">{{ t('technical.runAction') }}</h2><p>{{ t('technical.actionDescription') }}</p></div><PhWrench :size="24" aria-hidden="true" /></div>
+    <dialog ref="actionDialog" class="panel technical-dialog" aria-labelledby="technical-action-title" @cancel="busy && $event.preventDefault()" @close="actionRequest?.abort()">
+      <div class="section-heading"><div><h2 id="technical-action-title">{{ t('technical.runAction') }}</h2><p>{{ actionUser?.username }} · {{ t('technical.actionDescription') }}</p></div><PhWrench :size="24" aria-hidden="true" /></div>
       <form class="form-grid" @submit.prevent="runAction">
         <label class="field form-grid__wide">
           <span>{{ t('fields.action') }}</span>
-          <select v-model="action.type">
+          <select v-model="action.type" required autofocus>
+            <option value="" disabled>{{ t('fields.action') }}</option>
             <option value="block_account">{{ t('admin.blockAccount') }}</option>
             <option value="unblock_account">{{ t('admin.unblockAccount') }}</option>
             <option value="credit_account">{{ t('admin.credit') }}</option>
@@ -36,19 +40,27 @@
             <option value="delete_user">{{ label('deleteUser') }}</option>
           </select>
         </label>
-        <label v-if="accountTarget" class="field form-grid__wide"><span>{{ label('account') }} · UUID</span><input v-model.trim="action.accountId" required /></label>
-        <label v-else class="field form-grid__wide"><span>{{ label('user') }} · UUID</span><input v-model.trim="action.userId" required /></label>
+        <label v-if="accountTarget" class="field form-grid__wide">
+          <span>{{ label('account') }}</span>
+          <select v-model="action.accountId" required>
+            <option value="" disabled>{{ t('fields.account') }}</option>
+            <option v-for="account in actionAccounts" :key="account.id" :value="account.id">{{ account.accountNumber }} · {{ label(account.status) }}</option>
+          </select>
+        </label>
         <label v-if="action.type === 'change_role'" class="field"><span>{{ t('fields.newRole') }}</span><select v-model="action.newRole"><option value="client">{{ t('status.client') }}</option><option value="admin">{{ t('status.admin') }}</option></select></label>
-        <label v-if="needsAmount" class="field"><span>{{ setsBalance ? label('newBalance') : t('fields.amount') }}</span><div class="money-input"><input v-model="action.amount" inputmode="decimal" required /><span>₸</span></div></label>
+        <label v-if="needsAmount" class="field"><span>{{ setsBalance ? label('newBalance') : t('fields.amount') }}</span><div class="money-input"><MoneyField v-model="action.amount" required /><span>₸</span></div></label>
         <label class="field form-grid__wide"><span>{{ t('fields.reason') }}</span><textarea v-model.trim="action.reason" rows="3" maxlength="500" required /></label>
         <label v-if="deleting" class="form-grid__wide technical-confirm"><input v-model="confirmedDelete" type="checkbox" required /> {{ label(action.type === 'delete_user' ? 'confirmDeleteUser' : 'confirmDeleteAccount') }}</label>
-        <button class="button form-grid__wide" :class="deleting ? 'button--danger' : 'button--primary'" type="submit" :disabled="busy || (deleting && !confirmedDelete)">{{ busy ? t('common.loading') : t('technical.runAction') }} <PhArrowRight :size="17" aria-hidden="true" /></button>
+        <div class="form-actions form-grid__wide">
+          <button class="button button--quiet" type="button" :disabled="busy" @click="actionDialog.close()">{{ t('common.close') }}</button>
+          <button class="button" :class="deleting ? 'button--danger' : 'button--primary'" type="submit" :disabled="busy || notice || !action.type || (accountTarget && !action.accountId) || (deleting && !confirmedDelete)">{{ busy ? t('common.loading') : t('technical.runAction') }} <PhArrowRight :size="17" aria-hidden="true" /></button>
+        </div>
         <div v-if="feedbackPanel === 'action'" class="form-grid__wide">
           <InlineAlert :message="errorMessage" />
           <InlineAlert v-if="notice" :message="notice" tone="success" />
         </div>
       </form>
-    </section>
+    </dialog>
     <section class="panel technical-panel">
       <div class="section-heading"><div><h2>{{ t('technical.createAdmin') }}</h2><p>{{ t('technical.adminDescription') }}</p></div><PhUserPlus :size="24" aria-hidden="true" /></div>
       <form class="form-grid" @submit.prevent="createAdmin">
@@ -68,7 +80,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { apiRequest, apiErrorCode } from '../api.js';
 import { useI18n } from '../i18n/index.js';
 import { adminFeedbackLabel } from '../i18n/admin-feedback.js';
@@ -77,14 +89,17 @@ import { PhArrowRight, PhShieldCheck, PhUserPlus, PhWrench } from '@phosphor-ico
 import InlineAlert from '../components/InlineAlert.vue';
 import TechnicalUserList from '../components/TechnicalUserList.vue';
 import AdminUserLookup from '../components/AdminUserLookup.vue';
+import MoneyField from '../components/MoneyField.vue';
 
 const { t, locale } = useI18n();
 const label = (key) => adminFeedbackLabel(locale.value, key);
 const busy = ref(false);
 const usersRevision = ref(0);
 const lookupRevision = ref(0);
-const selectedUser = ref('');
-const actionHeading = ref(null);
+const actionDialog = ref(null);
+const actionUser = ref(null);
+const actionAccounts = computed(() => actionUser.value?.accounts?.filter(account => account.status !== 'closed') ?? []);
+let actionRequest;
 const notice = ref('');
 const errorCode = ref('');
 const feedbackPanel = ref('action');
@@ -116,7 +131,7 @@ function createAdmin() {
   }, 'technical.created');
 }
 function runAction() {
-  if (busy.value || (deleting.value && !confirmedDelete.value)) return;
+  if (busy.value || notice.value || !action.value.type || (deleting.value && !confirmedDelete.value)) return;
   const { type, reason, accountId, userId, amount, newRole } = action.value;
   const payload = { type, reason };
   if (accountTarget.value) payload.accountId = accountId;
@@ -138,31 +153,34 @@ function runAction() {
     confirmedDelete.value = false;
   }, 'technical.executed');
 }
-function fillTarget(id) {
-  const field = accountTarget.value ? 'accountId' : 'userId';
-  action.value[field] = id;
-}
-function selectUser(id) {
-  if (id !== selectedUser.value) {
-    action.value.userId = '';
-    action.value.accountId = '';
-  }
-  selectedUser.value = id;
-}
 function resetFeedback(panel) {
   feedbackPanel.value = panel;
   errorCode.value = '';
   notice.value = '';
 }
-async function prepareAction(type, userId, accountId = '') {
-  Object.assign(action.value, { type, userId, accountId, amount: '', reason: '' });
+async function prepareAction(user, type = '', accountId = '') {
+  if (busy.value || actionDialog.value.open) return;
+  actionUser.value = user;
+  Object.assign(action.value, { type, userId: user.id, accountId, amount: '', reason: '', newRole: 'client' });
   confirmedDelete.value = false;
   resetFeedback('action');
-  await nextTick();
-  actionHeading.value?.focus();
+  actionDialog.value.showModal();
+  if (user.accounts) return;
+  actionRequest?.abort();
+  const request = new AbortController();
+  actionRequest = request;
+  try {
+    const result = await apiRequest('/admin/users?' + new URLSearchParams({ identifier: user.id }), { signal: request.signal });
+    if (!request.signal.aborted) actionUser.value = result;
+  } catch (error) {
+    if (!request.signal.aborted) errorCode.value = apiErrorCode(error);
+  }
 }
+onUnmounted(() => actionRequest?.abort());
 </script>
 
 <style scoped>
 .technical-confirm { display: flex; align-items: baseline; gap: .55rem; }
+.technical-dialog { width: min(38rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; color: var(--ink); }
+.technical-dialog::backdrop { background: rgb(0 0 0 / .55); }
 </style>
