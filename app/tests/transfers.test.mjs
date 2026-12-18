@@ -153,5 +153,35 @@ test(
     assert.deepEqual(receipt(grant), credit);
     assert.deepEqual(receipt(deposit), credit);
     assert.deepEqual(receipt(withdrawal), { direction: 'debit', senderName: 'Demo Receiver', recipientName: null, sourceAccountLast4: '8765', targetAccountLast4: null, feeMinor: 0 });
+
+    await t.test('retry only aborted deadlocks, roll back partial writes and stop at three attempts', async () => {
+      // A sequence survives rollback. This trigger belongs only to the disposable test schema.
+      await pool.query(`
+        CREATE SEQUENCE debit_attempts;
+        CREATE FUNCTION interrupt_posting() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF nextval('debit_attempts') = 1 OR NEW.amount_minor = 200 THEN
+            RAISE EXCEPTION 'test rollback' USING ERRCODE='40P01';
+          ELSIF NEW.amount_minor = 300 THEN
+            RAISE EXCEPTION 'non-retryable' USING ERRCODE='23514';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER interrupt_posting BEFORE INSERT ON account_ledger
+          FOR EACH ROW WHEN (NEW.direction='debit') EXECUTE FUNCTION interrupt_posting();
+      `);
+      const attempts = async () => Number((await pool.query('SELECT last_value FROM debit_attempts')).rows[0].last_value);
+      const balance = async () => Number((await pool.query('SELECT balance_minor FROM accounts WHERE id=$1', [source])).rows[0].balance_minor);
+      const before = await balance();
+      const send = amountMinor => service.create(sender, { ...small, amountMinor }, 0, randomUUID());
+      await send(100);
+      assert.equal(await attempts(), 2);
+      await assert.rejects(send(200), { code: '40P01' });
+      assert.equal(await attempts(), 5);
+      await assert.rejects(send(300), { code: '23514' });
+      assert.equal(await attempts(), 6);
+      assert.equal(await balance(), before - 100);
+    });
   },
 );

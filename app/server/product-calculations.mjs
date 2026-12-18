@@ -8,13 +8,13 @@ export const productCatalog = [
   {
     kind: 'credit',
     minAmountMinor: 6_000_000,
-    maxAmountMinor: 800_000_000,
+    maxAmountMinor: 950_000_000,
     minTermMonths: 6,
     maxTermMonths: 60,
     repaymentMethods,
-    publishedRateBps: [1400, 3800],
-    publishedEffectiveBps: [2833, 4542],
-    source: { bank: 'Bank CenterCredit', product: 'Кредит наличными', url: 'https://www.bcc.kz/personal/loans/cash-credit/', checkedOn },
+    publishedRateBps: [1750, 3300],
+    publishedEffectiveBps: [2870, 4589],
+    source: { bank: 'Halyk Bank', product: 'Кредит без залога', url: 'https://halykbank.kz/credit/bez-zaloga', checkedOn: '2026-12-12' },
   },
   {
     kind: 'mortgage',

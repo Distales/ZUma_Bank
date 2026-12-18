@@ -244,4 +244,15 @@ test('the shared HTTP app applies admin votes, technical actions and private aud
   await call('/technical/actions', superadmin, { body: { ...removeUser, userId: superadmin.id }, key: randomUUID(), expect: 404 });
   assert.equal((await pool.query("SELECT count(*)::int AS count FROM developer_private.audit WHERE actor_id=$1 AND action->>'type'='list_users'", [superadmin.id])).rows[0].count, pages);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM admin_module.audit WHERE actor_id=$1', [superadmin.id])).rows[0].count, 0);
+
+  for (const path of ['/admin/requests', '/admin/audit', '/technical/audit']) {
+    const all = await call(path + '?limit=100', superadmin);
+    assert.ok(all.items.length > 3, path);
+    const expected = all.items.toSorted((a, b) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+    assert.deepEqual(all.items.map(row => row.id), expected.map(row => row.id), path);
+    const start = await call(path + '?limit=2', superadmin);
+    const more = await call(path + '?limit=2&cursor=' + start.nextCursor, superadmin);
+    assert.deepEqual([...start.items, ...more.items].map(row => row.id), expected.slice(0, 4).map(row => row.id), path);
+  }
 });

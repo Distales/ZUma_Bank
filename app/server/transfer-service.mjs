@@ -38,7 +38,7 @@ function validateDraft(draft) {
     fail('VALIDATION_FAILED');
   if (
     draft.target.type === 'phone' &&
-    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !isKazakhstanPhone(draft.target.phone))
+    (Object.keys(draft.target).some((k) => !['type', 'phone'].includes(k)) || !isKazakhstanPhone(draft.target.phone, { allowLegacy: true }))
   )
     fail('VALIDATION_FAILED');
   if (
@@ -84,7 +84,8 @@ async function resolveAccounts(client, userId, draft) {
   } else {
     if (draft.target.phone === owner.rows[0].phone) fail('SELF_PHONE_TRANSFER');
     const found = await client.query(
-      `SELECT a.* FROM users u JOIN accounts a ON a.user_id=u.id
+      `SELECT a.*, concat_ws(' ', u.first_name, u.last_name) AS recipient_name
+      FROM users u JOIN accounts a ON a.user_id=u.id
       WHERE u.phone=$1 AND u.role='client' AND NOT u.blocked AND a.is_primary`,
       [draft.target.phone],
     );
@@ -101,14 +102,33 @@ async function resolveAccounts(client, userId, draft) {
   return { source, target };
 }
 
+// PostgreSQL has already aborted a deadlocked transaction. Never retry a network
+// or commit error here: the client can safely replay it with the original key.
+async function postTransfer(pool, work) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await inTransaction(pool, work);
+    } catch (error) {
+      if (error.code !== '40P01' || attempt >= 3) throw error;
+    }
+  }
+}
+
 export function createTransferService(pool) {
   return {
     async quote(userId, draft) {
       validateDraft(draft);
       return inTransaction(pool, async (client) => {
-        const { source } = await resolveAccounts(client, userId, draft);
+        const { source, target } = await resolveAccounts(client, userId, draft);
         const q = quote(draft.amountMinor, draft.target.type);
         if (jsonInt(source.balance_minor) < q.totalDebitMinor) fail('INSUFFICIENT_FUNDS', 409);
+        if (draft.target.type === 'phone') {
+          const { rows: [avatar] } = await client.query('SELECT image FROM user_avatars WHERE user_id=$1', [target.user_id]);
+          q.recipient = {
+            name: target.recipient_name,
+            avatar: avatar ? `data:image/png;base64,${Buffer.from(avatar.image).toString('base64')}` : null,
+          };
+        }
         return q;
       });
     },
@@ -117,9 +137,13 @@ export function createTransferService(pool) {
       if (!uuid.test(key ?? '') || !Number.isSafeInteger(expectedFeeMinor) || expectedFeeMinor < 0)
         fail('VALIDATION_FAILED');
       const fingerprint = createHash('sha256').update(JSON.stringify({ draft, expectedFeeMinor })).digest('hex');
-      return inTransaction(pool, async (client) => {
-        // Serialize requests from the same client before checking for a previous result.
-        await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
+      return postTransfer(pool, async (client) => {
+        // A→B and B→A lock the same owners, then the same accounts, in UUID order.
+        // NO KEY UPDATE also allows the notification trigger to check its user FK.
+        await client.query(
+          'SELECT id FROM users WHERE id=$1 OR phone=$2 ORDER BY id FOR NO KEY UPDATE',
+          [userId, draft.target.phone ?? null],
+        );
         const prior = await client.query(
           'SELECT request_fingerprint,response FROM bank_operations WHERE idempotency_scope=$1 AND idempotency_key=$2',
           [`transfer:${userId}`, key],
@@ -129,13 +153,9 @@ export function createTransferService(pool) {
           return prior.rows[0].response;
         }
         let { source, target } = await resolveAccounts(client, userId, draft);
+        const recipientName = target.recipient_name;
         const q = quote(draft.amountMinor, draft.target.type);
         if (q.feeMinor !== expectedFeeMinor) fail('QUOTE_CHANGED', 409);
-        const sourceBalance = jsonInt(source.balance_minor);
-        if (sourceBalance < q.totalDebitMinor) fail('INSUFFICIENT_FUNDS', 409);
-        const targetBalance = jsonInt(target.balance_minor);
-        if (targetBalance + draft.amountMinor > MAX) fail('VALIDATION_FAILED');
-        // Global account lock order avoids deadlocks across opposite-direction transfers.
         const current = await client.query('SELECT * FROM accounts WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE', [
           [source.id, target.id],
         ]);
@@ -200,6 +220,7 @@ export function createTransferService(pool) {
           targetType: draft.target.type,
           status: 'completed',
           createdAt: created.rows[0].created_at.toISOString(),
+          ...(recipientName ? { recipientName } : {}),
         };
         await client.query('UPDATE bank_operations SET response=$2 WHERE id=$1', [id, response]);
         return response;
@@ -225,8 +246,15 @@ export function createTransferService(pool) {
           o.sender_display_name,o.recipient_display_name,o.source_account_last4,o.target_account_last4,
           o.fee_minor AS operation_fee_minor
         FROM account_ledger l JOIN accounts a ON a.id=l.account_id JOIN bank_operations o ON o.id=l.operation_id
-        WHERE a.user_id=$1 AND ($2::uuid IS NULL OR l.id>$2) AND ($3::uuid IS NULL OR l.account_id=$3)
-        ORDER BY l.id LIMIT $4`,
+        WHERE a.user_id=$1 AND ($3::uuid IS NULL OR l.account_id=$3)
+          AND ($2::uuid IS NULL OR (o.created_at, l.id) < (
+            SELECT op.created_at, entry.id
+            FROM account_ledger entry
+            JOIN bank_operations op ON op.id=entry.operation_id
+            JOIN accounts owner ON owner.id=entry.account_id
+            WHERE entry.id=$2 AND owner.user_id=$1 AND ($3::uuid IS NULL OR entry.account_id=$3)
+          ))
+        ORDER BY o.created_at DESC, l.id DESC LIMIT $4`,
         [userId, cursor ?? null, accountId ?? null, limit + 1],
       );
       const rows = found.rows.slice(0, limit);

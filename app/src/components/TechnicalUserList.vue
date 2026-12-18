@@ -10,7 +10,7 @@
 
     <InlineAlert :message="errorMessage" />
     <ul v-if="users.length" class="technical-users">
-      <li v-for="user in users" :key="user.id" class="technical-users__row">
+      <li v-for="user in users" :key="user.id" class="technical-users__row" @contextmenu="openContext($event, user)">
         <div class="technical-users__identity">
           <strong>{{ user.username }}</strong>
           <small>ID · <code>{{ user.id }}</code></small>
@@ -20,8 +20,8 @@
           <span class="pill" :class="user.blocked ? 'pill--rejected' : 'pill--executed'">
             {{ t(user.blocked ? 'technical.userBlocked' : 'technical.userActive') }}
           </span>
-          <button class="button button--quiet" type="button" @click="emit('select', user.id)">
-            {{ adminFeedbackLabel(locale, 'chooseForAction') }}
+          <button v-if="user.role !== 'superadmin'" class="button button--quiet" type="button" aria-haspopup="dialog" @click="emit('select', user)">
+            {{ t('technical.runAction') }}
           </button>
         </div>
       </li>
@@ -39,18 +39,23 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { PhArrowClockwise } from '@phosphor-icons/vue';
 import { apiErrorCode, apiRequest } from '../api.js';
 import { useI18n } from '../i18n/index.js';
-import { adminFeedbackLabel } from '../i18n/admin-feedback.js';
 import InlineAlert from './InlineAlert.vue';
 
 const props = defineProps({ revision: { type: Number, default: 0 } });
 const emit = defineEmits(['select']);
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const users = ref([]);
 const cursor = ref(null);
 const loading = ref(false);
 const errorCode = ref('');
 const errorMessage = computed(() => errorCode.value ? t('errors.' + errorCode.value) : '');
 let request;
+
+function openContext(event, user) {
+  if (user.role === 'superadmin') return;
+  event.preventDefault();
+  emit('select', user);
+}
 
 async function loadUsers(after = null) {
   request?.abort();

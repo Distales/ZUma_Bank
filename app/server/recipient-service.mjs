@@ -11,7 +11,7 @@ function fail(code, status = 422) {
 
 function validateRecipient(value) {
   const label = typeof value?.label === 'string' ? value.label.trim() : '';
-  if (!label || label.length > 80 || !isKazakhstanPhone(value.phone) ||
+  if (!label || label.length > 80 || !isKazakhstanPhone(value.phone, { allowLegacy: true }) ||
       Object.keys(value).some((key) => !['label', 'phone'].includes(key))) {
     fail('VALIDATION_FAILED');
   }

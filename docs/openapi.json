@@ -1622,7 +1622,7 @@
         ],
         "operationId": "listTransactions",
         "summary": "Получить записи истории по своим счетам",
-        "description": "Поля amountMinor и feeMinor для debit показывают соответственно сумму и комиссию. Для credit комиссия равна нулю.",
+        "description": "Сначала новые операции. При совпадении времени записи упорядочены по UUID проводки по убыванию. Для следующей страницы передайте nextCursor как cursor с прежним фильтром accountId. Поля amountMinor и feeMinor для debit показывают соответственно сумму и комиссию. Для credit комиссия равна нулю.",
         "x-owner": 3,
         "x-roles": [
           "client"
@@ -2576,7 +2576,7 @@
         ],
         "operationId": "listAdminRequests",
         "summary": "Получить административные заявки",
-        "description": "",
+        "description": "Сначала новые заявки, затем более ранние. При одинаковом времени создания порядок задаёт UUID по убыванию.",
         "x-owner": 4,
         "x-roles": [
           "admin",
@@ -3049,7 +3049,7 @@
         ],
         "operationId": "listAdminAudit",
         "summary": "Получить общий журнал администраторов",
-        "description": "",
+        "description": "От новых событий к старым. Для продолжения передайте nextCursor как cursor.",
         "x-owner": 4,
         "x-roles": [
           "admin",
@@ -3982,6 +3982,7 @@
         ],
         "operationId": "listDeveloperAudit",
         "summary": "Читать технический журнал",
+        "description": "От новых событий к старым. Для продолжения передайте nextCursor как cursor.",
         "x-roles": [
           "superadmin"
         ],
@@ -5067,6 +5068,82 @@
           }
         }
       }
+    },
+    "/recipients/{recipientId}/avatar": {
+      "get": {
+        "summary": "Фото получателя из журнала клиента",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipientId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Фото PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "403": {
+            "description": "Требуется роль клиента"
+          },
+          "404": {
+            "description": "Фото недоступно"
+          }
+        }
+      }
+    },
+    "/transactions/{operationId}/avatar": {
+      "get": {
+        "summary": "Фото другой стороны перевода по телефону",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Фото PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "403": {
+            "description": "Требуется роль клиента"
+          },
+          "404": {
+            "description": "Фото недоступно"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5231,8 +5308,8 @@
               },
               "phone": {
                 "type": "string",
-                "pattern": "^\\+7[67][0-9]{9}$",
-                "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+                "pattern": "^\\+7[067][0-9]{9}$",
+                "description": "Нормализованный номер Казахстана, включая ранее зарегистрированные номера с +70.",
                 "example": "+77010000001"
               }
             },
@@ -5282,6 +5359,27 @@
           },
           "totalDebitMinor": {
             "$ref": "#/components/schemas/PositiveMoneyMinor"
+          },
+          "recipient": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Получатель перевода по телефону.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "avatar": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Фото получателя в виде PNG data URL."
+              }
+            },
+            "required": [
+              "name",
+              "avatar"
+            ]
           }
         },
         "required": [
@@ -5334,6 +5432,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "recipientName": {
+            "type": "string",
+            "description": "Имя получателя перевода по телефону."
           }
         },
         "required": [
@@ -5482,8 +5584,8 @@
           },
           "phone": {
             "type": "string",
-            "pattern": "^\\+7[67][0-9]{9}$",
-            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "pattern": "^\\+7[067][0-9]{9}$",
+            "description": "Нормализованный номер Казахстана, включая ранее зарегистрированные номера с +70.",
             "example": "+77010000001"
           }
         },
@@ -5507,8 +5609,8 @@
           },
           "phone": {
             "type": "string",
-            "pattern": "^\\+7[0-9]{10}$",
-            "description": "Нормализованный номер Казахстана. Сервер проверяет регион; одного префикса +7 недостаточно.",
+            "pattern": "^\\+7[067][0-9]{9}$",
+            "description": "Нормализованный номер Казахстана, включая ранее зарегистрированные номера с +70.",
             "example": "+77010000001"
           }
         },

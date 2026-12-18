@@ -29,9 +29,14 @@
 @keyframes welcome-arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
 
 .services { position: relative; padding: clamp(52px, 7vw, 115px) var(--edge); background: var(--surface); border-top: 1px solid var(--line); }
-.services__inner { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 52px clamp(30px, 8vw, 124px); }
-.services__heading h2 { max-width: 11ch; font-size: clamp(40px, 4.4vw, 72px); font-weight: 470; letter-spacing: -.065em; }
-.services__heading p { max-width: 34ch; margin-top: 20px; color: var(--muted); font-size: .9rem; line-height: 1.7; }
+.services__inner { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 27px; }
+.services__heading h2 { font-size: clamp(40px, 4.4vw, 72px); font-weight: 470; letter-spacing: -.065em; }
+.services__heading p { max-width: 34ch; margin-top: 12px; color: var(--muted); font-size: .9rem; line-height: 1.7; }
+@media (min-width: 701px) {
+  .services__inner { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 52px clamp(30px, 8vw, 124px); }
+  .services__heading h2 { max-width: 11ch; }
+  .services__heading p { margin-top: 20px; }
+}
 .service { border-top: 1px solid var(--line); }
 .service:last-child { border-bottom: 1px solid var(--line); }
 .service summary { list-style: none; display: flex; align-items: center; gap: 15px; padding: 20px 2px; cursor: pointer; font-size: clamp(17px,1.4vw,23px); font-weight: 550; letter-spacing: -.035em; }
@@ -61,7 +66,4 @@
   .welcome__actions { gap: 12px 22px; margin-top: 22px; }
   .welcome__enter { min-height: 49px; padding-inline: 16px; gap: 18px; }
   .welcome__down { left: var(--edge); bottom: 22px; color: var(--ink); border-radius: 28px; padding: 3px 13px 3px 4px; background: color-mix(in srgb, var(--canvas) 92%, transparent); }
-  .services__inner { grid-template-columns: 1fr; gap: 27px; }
-  .services__heading h2 { max-width: none; }
-  .services__heading p { margin-top: 12px; }
 }

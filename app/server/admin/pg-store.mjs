@@ -97,11 +97,13 @@ function transaction(client) {
           CASE WHEN data->>'status'='pending' AND (data->>'expiresAt')::bigint <= $1
             THEN 'expired' ELSE data->>'status' END AS effective_status
          FROM admin_module.requests
-         WHERE ($2::uuid IS NULL OR id > $2)
+         WHERE ($2::uuid IS NULL OR ((data->>'createdAt')::bigint,id) < (
+           SELECT (r.data->>'createdAt')::bigint,r.id FROM admin_module.requests r WHERE r.id=$2
+         ))
            AND ($3::text IS NULL OR
              CASE WHEN data->>'status'='pending' AND (data->>'expiresAt')::bigint <= $1
                THEN 'expired' ELSE data->>'status' END = $3)
-         ORDER BY id LIMIT $4`,
+         ORDER BY (data->>'createdAt')::bigint DESC, id DESC LIMIT $4`,
         [now, cursor, status ?? null, limit + 1]);
       return page(result.rows.map((row) => ({ ...row.data, status: row.effective_status })), limit);
     },
@@ -129,7 +131,10 @@ function transaction(client) {
         `SELECT e.id, e.actor_id AS "actorId", e.action, e.target_id AS "targetId", e.created_at AS "createdAt"
          ${detailed ? `, u.username AS "actorUsername"
          FROM admin_module.audit e LEFT JOIN users u ON u.id=e.actor_id AND u.deleted_at IS NULL` : 'FROM admin_module.audit e'}
-         WHERE ($1::uuid IS NULL OR e.id > $1) ORDER BY e.id LIMIT $2`,
+         WHERE ($1::uuid IS NULL OR (e.created_at,e.id) < (
+           SELECT prev.created_at,prev.id FROM admin_module.audit prev WHERE prev.id=$1
+         ))
+         ORDER BY e.created_at DESC, e.id DESC LIMIT $2`,
         [cursor, limit + 1]);
       const resultPage = page(result.rows.map(isoAudit), limit);
       if (!detailed || !resultPage.items.length) return resultPage;

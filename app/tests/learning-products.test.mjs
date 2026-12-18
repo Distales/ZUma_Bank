@@ -17,12 +17,30 @@ function calculate(input, startDate = '2026-12-09', asOfDate = startDate) {
   return calculateProduct(terms, rate, startDate, asOfDate);
 }
 
-test('the catalog distinguishes nominal rates, effective rates, and dated sources', () => {
-  assert.deepEqual(productCatalog.find(product => product.kind === 'credit').publishedRateBps, [1400, 3800]);
+test('Halyk credit uses the published nominal rate and accepts the exact principal limit', () => {
+  const { rate } = productTerms(credit);
+  assert.deepEqual(rate.source, {
+    bank: 'Halyk Bank',
+    product: 'Кредит без залога',
+    url: 'https://halykbank.kz/credit/bez-zaloga',
+    checkedOn: '2026-12-12',
+  });
+  assert.deepEqual(rate.publishedRateBps, [1750, 3300]);
+  assert.deepEqual(rate.publishedEffectiveBps, [2870, 4589]);
+  assert.equal(rate.nominalBps, 1750);
+  assert.equal(calculate(credit).schedule[0].interestMinor, 1_750_000);
+
+  const limit = 950_000_000;
+  assert.equal(calculate({ ...credit, amountMinor: limit }).principalMinor, limit);
+  assert.throws(() => productTerms({ ...credit, amountMinor: limit + 1 }), { code: 'VALIDATION_FAILED' });
+});
+
+test('mortgage and deposit quotes retain their own rates and source dates', () => {
   assert.deepEqual(productCatalog.find(product => product.kind === 'mortgage').publishedRateBps, [2055, 2185]);
-  for (const product of productCatalog) {
-    assert.match(product.source.url, /^https:\/\//);
-    assert.equal(product.source.checkedOn, '2026-12-09');
+  for (const input of [mortgage, deposit]) {
+    const { rate } = productTerms(input);
+    assert.match(rate.source.url, /^https:\/\//);
+    assert.equal(rate.source.checkedOn, '2026-12-09');
   }
   for (const [termMonths, nominalBps, effectiveBps] of [[6, 1432, 1530], [12, 1406, 1500]]) {
     const { rate } = productTerms({ ...deposit, termMonths });
@@ -48,18 +66,31 @@ test('only valid simulator terms may be saved or calculated', () => {
 });
 
 test('annuity and equal principal schedules account for every tiyn', () => {
-  const annuity = calculate(credit);
-  const equal = calculate({ ...credit, repaymentMethod: 'equal-principal' });
-  const mortgageQuote = calculate(mortgage);
+  // Фиксируем условия для проверки округления независимо от обновлений каталога.
+  const start = '2026-12-09';
+  const fixedRate = { nominalBps: 1400 };
+  const annuity = calculateProduct(credit, fixedRate, start);
+  const equal = calculateProduct({ ...credit, repaymentMethod: 'equal-principal' }, fixedRate, start);
+  const mortgageQuote = calculateProduct(mortgage, { nominalBps: 2055 }, start);
   assert.equal(mortgageQuote.principalMinor, 2_400_000_000);
   assert.equal(mortgageQuote.schedule.length, 180);
-  assert.equal(annuity.schedule[0].amountMinor, annuity.schedule[10].amountMinor);
-  assert.equal(equal.schedule[0].principalMinor, 10_000_000);
-  assert.equal(equal.schedule[0].interestMinor, 1_400_000);
+  assert.equal(annuity.interestMinor, 9_293_448);
+  assert.deepEqual(annuity.schedule.map(row => row.amountMinor), Array(12).fill(10_774_454));
+  assert.deepEqual(equal.schedule.map(row => row.principalMinor), Array(12).fill(10_000_000));
+  assert.deepEqual(equal.schedule.map(row => row.interestMinor), [
+    1_400_000, 1_283_333, 1_166_667, 1_050_000, 933_333, 816_667,
+    700_000, 583_333, 466_667, 350_000, 233_333, 116_667,
+  ]);
   assert.equal(equal.interestMinor, 9_100_000);
   assert.ok(equal.schedule[0].amountMinor > equal.schedule.at(-1).amountMinor);
   assert.ok(equal.interestMinor < annuity.interestMinor);
   for (const result of [annuity, equal, mortgageQuote]) {
+    let remaining = result.principalMinor;
+    for (const row of result.schedule) {
+      remaining -= row.principalMinor;
+      assert.equal(row.balanceMinor, remaining);
+      assert.equal(row.amountMinor, row.principalMinor + row.interestMinor);
+    }
     assert.equal(result.schedule.at(-1).balanceMinor, 0);
     assert.equal(result.schedule.reduce((total, row) => total + row.principalMinor, 0), result.principalMinor);
     assert.equal(result.schedule.reduce((total, row) => total + row.interestMinor, 0), result.interestMinor);

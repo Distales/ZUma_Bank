@@ -82,7 +82,7 @@
     "registerTitle": "Create an account",
     "registerText": "This is a practice bank. Use fictional details and a unique password.",
     "recoverTitle": "Recover access",
-    "recoverText": "We’ll show a demo code for the registered phone number.",
+    "recoverText": "This is a training bank. Anyone who knows the number can see the code on screen. Use a fictional phone number and a separate password.",
     "verifyTitle": "Verify your phone",
     "verifyText": "Enter the six-digit code from the demo panel.",
     "login": "Sign in",
@@ -94,7 +94,7 @@
     "toLogin": "Already registered? Sign in",
     "toRegister": "New here? Create an account",
     "forgot": "Forgot password?",
-    "demoNotice": "Learning mode: no SMS is sent; the code is shown for demonstration only.",
+    "demoNotice": "The code appears on screen. No SMS is sent. Use a password you don’t use on any other site.",
     "demoCode": "Your demo code",
     "expires": "Valid until {time}",
     "turnstileMissing": "Turnstile will appear after a public site key is configured.",
@@ -141,6 +141,7 @@
     "openSuccess": "Account opened"
   },
   "transfer": {
+    "saveRecipient": "Save this recipient?",
     "pending": "The transfer was submitted. Confirm its outcome before starting another transfer.",
     "retryPending": "Check the transfer outcome",
     "title": "New transfer",
@@ -164,6 +165,7 @@
     "selectedRecipient": "Recipient",
     "removeRecipient": "Remove recipient",
     "savedRecipients": "Saved recipients",
+    "recipientsUnavailable": "Couldn’t load saved recipients. Enter a phone number manually or try again.",
     "chooseSavedRecipient": "Choose from the list"
   },
   "activity": {
@@ -333,6 +335,10 @@
     "empty": "You have no goals yet."
   },
   "profile": {
+    "crop": "Adjust photo crop",
+    "zoom": "Zoom",
+    "horizontal": "Horizontal position",
+    "vertical": "Vertical position",
     "title": "Profile",
     "avatarHelp": "Upload or replace your profile photo.",
     "avatarFile": "Profile photo",

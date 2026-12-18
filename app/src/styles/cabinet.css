@@ -189,7 +189,9 @@
 .ledger-status--blocked { color: var(--cabinet-bad); }
 .ledger-entry__primary { grid-column: 2 / -1; justify-self: start; }
 .cabinet-main .transfer-panel, .cabinet-main .recipient-form, .cabinet-main .admin-form, .cabinet-main .technical-panel { display: grid; gap: 1.2rem; }
-.transfer-panel { max-width: 660px; }
+.transfer-panel { max-width: 660px; grid-template-columns: minmax(0, 1fr); }
+.transfer-panel .field { grid-template-columns: minmax(0, 1fr); }
+.transfer-panel__actions > .button { flex: 1 1 100%; }
 .segmented-control {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem;
   border-radius: .82rem; background: var(--cabinet-tint); padding: .25rem;
@@ -204,7 +206,8 @@
 .money-input input { width: 100%; padding-right: 2.7rem; }
 .money-input > span { position: absolute; right: .9rem; color: var(--muted); pointer-events: none; }
 .transfer-summary { padding: 1rem; display: grid; gap: .7rem; border: 1px solid var(--line); background: var(--cabinet-tint); border-radius: .75rem; }
-.transfer-summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; font-size: .9rem; }
+.transfer-summary > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .8rem; font-size: .9rem; }
+.transfer-summary strong { overflow-wrap: anywhere; }
 .transfer-summary__receive { border-top: 1px solid var(--line); padding-top: .7rem; }
 .transfer-panel__actions, .form-actions, .decision-actions, .reject-form { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .transfer-panel__actions, .form-actions { justify-content: flex-end; }
@@ -255,6 +258,9 @@
 .technical-note { max-width: none; }
 .technical-panel .section-heading svg { color: var(--accent); flex: 0 0 auto; }
 
+@media (min-width: 561px) {
+  .transfer-panel__actions > .button { flex: 0 1 auto; }
+}
 @media (max-width: 1100px) {
   .admin-workspace { grid-template-columns: minmax(0, 1fr); }
 }
@@ -286,7 +292,6 @@
   .activity-row, .audit-row { flex-wrap: wrap; }
   .activity-row__amount, .audit-row time { margin-left: auto; }
   .activity-row__main { flex-basis: 40%; }
-  .transfer-panel__actions > .button { flex: 1 1 100%; }
   .recipient-card__actions { flex-wrap: wrap; justify-content: end; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,17 +1,9 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { publicPageAliases } from './shared/page-paths.mjs';
 
 function pageAliases(server) {
-  server.middlewares.use((req, res, next) => {
-    if (/^\/learning\/goals\.html(?:\?|$)/.test(req.url)) {
-      res.writeHead(302, { Location: '/goals' });
-      return res.end();
-    }
-    if (/^\/666\/?(?:\?|$)/.test(req.url)) {
-      req.url = req.url.replace(/^\/666\/?/, '/666/index.html');
-    }
-    next();
-  });
+  server.middlewares.use(publicPageAliases);
 }
 
 export default defineConfig(({ mode }) => {
