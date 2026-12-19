@@ -1,69 +1,95 @@
-# ZUma Bank
+[![ZUma Bank — учебный веб-банк Казахстана](.github/cover.svg)](https://zuma-bank.onrender.com/)
 
-Учебный веб-банк для Казахстана. В кабинете можно открыть счёт в тенге, перевести учебные деньги и посмотреть историю операций. Интерфейс доступен на русском, казахском и английском. Светлая и тёмная темы используют один пейзаж с дюнами, восходом и закатом солнца и луны.
+<p align="center">
+  <strong><a href="https://zuma-bank.onrender.com/">Открыть сайт</a></strong> &nbsp; · &nbsp;
+  <a href="docs/README.md">Документация</a> &nbsp; · &nbsp;
+  <a href="docs/database-design.md">ER-диаграмма</a> &nbsp; · &nbsp;
+  <a href="docs/openapi.json">OpenAPI</a> &nbsp; · &nbsp;
+  <a href="docs/verification.md">Тестирование</a>
+</p>
 
-[Открыть сайт](https://zuma-bank.onrender.com/) · [Регистрация](https://zuma-bank.onrender.com/register) · [Команда банка](https://zuma-bank.onrender.com/team) · [Документация проекта](https://github.com/Distales/ZUma_Bank/tree/release/full-project/docs)
+**ZUma Bank** позволяет открыть счёт в тенге, перевести деньги по номеру телефона и проверить результат по чеку, истории и уведомлению получателя. Интерфейс доступен на русском, казахском и английском языках. При смене темы над дюнами восходит солнце или луна.
 
-Используйте вымышленные данные и отдельный пароль. Коды регистрации и восстановления видны на экране всем, кто введёт номер. SMS не отправляется. Балансы и переводы учебные.
+> [!IMPORTANT]
+> Все деньги учебные. Используйте вымышленный номер и отдельный пароль. Код регистрации и восстановления виден на экране любому, кто введёт номер. SMS не отправляются.
 
-[ER-диаграмма и сверка балансов](https://github.com/Distales/ZUma_Bank/blob/release/full-project/docs/database-design.md) · [Как проверить проект](https://github.com/Distales/ZUma_Bank/blob/release/full-project/docs/verification.md)
+## Первый перевод
 
-## Возможности
+1. [Зарегистрируйтесь](https://zuma-bank.onrender.com/register) и откройте первый счёт. На него поступит **1 000 000 ₸**. Каждый следующий счёт открывается с нулевым остатком.
+2. Для перевода по телефону зарегистрируйте второго клиента в другом браузере и откройте ему счёт. Добавьте его номер телефона в «Получатели» первого клиента.
+3. Выберите получателя и отправьте **120 000 ₸**. Комиссия составит **150 ₸**. После перевода на первом счёте отправителя останется **879 850 ₸**, а получателю поступит вся сумма перевода.
+4. У отправителя откройте операцию в истории и проверьте чек. У получателя откройте уведомление и проверьте, что отметка о новом сообщении исчезла.
 
-| Раздел | Как работает |
+<details>
+<summary><strong>Как рассчитывается комиссия</strong></summary>
+
+| Куда отправляем | Сумма перевода | Комиссия |
+|---|---:|---:|
+| Между своими счетами | Любая | 0 ₸ |
+| По телефону | До 100 000 ₸ включительно | 0 ₸ |
+| По телефону | Свыше 100 000 до 500 000 ₸ включительно | 150 ₸ |
+| По телефону | Свыше 500 000 ₸ | 0,2% от всей суммы |
+
+Сервер списывает комиссию сверх суммы. [Расчёт и защита от повторного списания](app/server/transfer-service.mjs) используют целые суммы в тиынах.
+
+</details>
+
+## Обзор полной версии
+
+Здесь собраны исходники, тесты и материалы к защите. Для публикации сайта используется [`main`](https://github.com/Distales/ZUma_Bank/tree/main).
+
+| Что посмотреть | Где искать |
 |---|---|
-| Регистрация и вход | Логин или номер телефона и пароль. При регистрации и восстановлении сервер проверяет Turnstile. |
-| Счета | Клиент сам открывает счета с автоматически назначаемыми реквизитами. На первый зачисляется 1 000 000 ₸, остальные открываются с нулевым балансом. Основной счёт можно сменить. |
-| Переводы | Между своими счетами и по телефону другому клиенту. Сервер рассчитывает комиссию, ведёт историю и защищает от повторного списания. |
-| Сервис | Адресная книга, уведомления о переводах и курсы Национального Банка Казахстана. |
-| Управление | Заявки на блокировку и ручную корректировку баланса требуют двух одобрений. Удаление пользователей, закрытие счетов и смена ролей доступны Суперадмину. |
-| Профиль | Загрузка и замена аватарки, личный список целей. |
-| Продукты | Учебные кредиты, ипотека и депозиты. Расчёты и графики сохраняются в кабинете. |
-| Учебные страницы | HTML5, цели и валидация на чистом JavaScript, учебный сценарий JWT и Bootstrap, выписка на EJS. |
-
-**Комиссии по телефону.** До 100 000 ₸ включительно комиссия нулевая. Свыше 100 000 ₸ до 500 000 ₸ включительно — 150 ₸. Для суммы свыше 500 000 ₸ — 0,2%. Комиссия списывается сверх суммы. Между своими счетами комиссии нет.
+| Кабинет, сохранённые получатели, аватары и цели | [Экраны Vue](app/src/views) и [переводы интерфейса](app/src/i18n) |
+| Кредиты, ипотека и депозиты | [Расчёты и графики](app/src/views/ProductsView.vue), [серверные маршруты](app/server/routes/products.mjs) |
+| Сессии, роли и согласование заявок двумя администраторами | [Express](app/server/app.mjs), [администрирование](app/server/admin), [проверка прав](docs/security.md) |
+| Как устроены переводы и проводки | [Контракт API](docs/api.md), [схема PostgreSQL](docs/database-design.md) и [миграции](app/server/migrations) |
+| Подготовка к защите | [Вклад четырёх участников](docs/project-status.md), [темы силлабуса](Obsidian/Покрытие%20силлабуса.md) |
 
 ## Локальный запуск
 
-Нужны Git и Docker с Compose. Команды выполняются в корне репозитория.
+Понадобятся Git и Docker с Compose. Команды ниже рассчитаны на PowerShell 7.2 или новее. Для первого запуска нужен интернет.
 
 ```powershell
-git clone https://github.com/Distales/ZUma_Bank.git
+git clone --branch release/full-project https://github.com/Distales/ZUma_Bank.git
 cd ZUma_Bank
-Copy-Item .env.example .env
-```
+if (-not (Test-Path .env)) {
+    function New-ZumaLocalSecret {
+        [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    }
+    (Get-Content .env.example -Raw).
+        Replace('replace-with-local-url-safe-value', (New-ZumaLocalSecret)).
+        Replace('replace-with-at-least-32-random-bytes', (New-ZumaLocalSecret)) |
+        Set-Content .env -Encoding utf8
+}
 
-В `.env` укажите URL-безопасный пароль локального PostgreSQL, случайный секрет для учебных кодов и пару ключей Turnstile. Для тестовых ключей в этой конфигурации задайте `TURNSTILE_HOSTNAME=example.com`, поскольку тестовый Siteverify возвращает этот hostname. [.env.example](.env.example) · [Тестовые ключи Cloudflare](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
-
-```powershell
 docker compose up --build -d
-docker compose logs -f server
 ```
 
-Приложение доступно по [localhost:3000](http://localhost:3000). При старте сервер применяет миграции. Для остановки выполните `docker compose down`. Данные локальной БД сохраняются в томе Docker.
+Откройте [localhost:3000](http://localhost:3000). При первом запуске сервер применяет миграции. Когда [проверка состояния](http://localhost:3000/healthz) вернёт `{"status":"ok"}`, приложение готово. Логи доступны по команде `docker compose logs -f server`. Команда `docker compose down` останавливает контейнеры и сохраняет данные в томе PostgreSQL.
 
-Для работы с интерфейсом запустите Vite с Node.js 24 и npm. Оставьте сервер Compose запущенным.
+<details>
+<summary><strong>Настройка .env и запуск интерфейса через Vite</strong></summary>
+
+Команды выше создают `.env` только при его отсутствии. Если файл уже есть, сверьте `ALLOWED_ORIGINS` с [.env.example](.env.example). В списке нужны `http://localhost:3000` для Docker и `http://localhost:5173` для Vite. После изменений выполните `docker compose up -d`.
+
+Локальный шаблон использует [публичные тестовые ключи Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) с `TURNSTILE_HOSTNAME=example.com`. Для публикации нужны собственные ключи и домен. Храните секреты вне Git.
+
+Для разработки интерфейса оставьте сервер Docker запущенным. В отдельном терминале с Node.js 24 выполните из корня проекта следующие команды.
 
 ```powershell
 cd app
 npm ci
-npm run dev
+$env:VITE_TURNSTILE_SITE_KEY = '1x00000000000000000000AA'
+npm run dev -- --strictPort
 ```
 
-Vite открывает `http://localhost:5173` и проксирует API на порт 3000. Для формы регистрации в Vite задайте публичный ключ в `VITE_TURNSTILE_SITE_KEY`.
+Откройте [localhost:5173](http://localhost:5173). Vite передаёт запросы API серверу на порту 3000. Если используете собственную пару Turnstile, укажите её публичный ключ в `VITE_TURNSTILE_SITE_KEY`.
 
-## Структура
+</details>
 
-| Путь | Назначение |
-|---|---|
-| [app/src](app/src) | Vue 3, маршруты, экраны, темы и локализация |
-| [app/public](app/public) | Статические учебные страницы, изображения, шрифты, иконка и карта сайта |
-| [app/server](app/server) | Express, бизнес-операции, сессии, роли, EJS и миграции PostgreSQL |
-| [docs/openapi.json](docs/openapi.json) | OpenAPI и схемы входящих запросов для серверной валидации |
-| [compose.yaml](compose.yaml), [Dockerfile](Dockerfile), [render.yaml](render.yaml) | Локальный запуск, сборка и публикация |
+## Проверка и публикация
 
-## GitHub и размещение
-
-- [`main`](https://github.com/Distales/ZUma_Bank/tree/main) содержит всё для сборки и запуска сайта. Render Free размещает клиент и API вместе, хранение данных обеспечивает Neon Free. После простоя у первого запроса возможна задержка. [Состояние сайта](https://zuma-bank.onrender.com/healthz).
-- [`release/full-project`](https://github.com/Distales/ZUma_Bank/tree/release/full-project) содержит код, тесты, Obsidian, материалы по силлабусу и историю решений. [Как запустить тесты](https://github.com/Distales/ZUma_Bank/blob/release/full-project/docs/verification.md) · [Вклад команды и текущий статус](https://github.com/Distales/ZUma_Bank/blob/release/full-project/docs/project-status.md).
-- В Render `DATABASE_URL` указывает на ограниченную роль `zuma_runtime`, а `MIGRATION_DATABASE_URL` — на владельца схемы. Ключи и строки подключения задаются в окружении Render. [Правила выпуска](https://github.com/Distales/ZUma_Bank/blob/release/full-project/docs/admin-integration.md#выпуск-на-render-free).
+- **Тесты.** В [полной версии](https://github.com/Distales/ZUma_Bank/tree/release/full-project) есть [инструкция](docs/verification.md) и [тесты](app/tests) для отдельной PostgreSQL 17. Перед запуском проверьте, что тестовая база изолирована от рабочей.
+- **Развёртывание.** [Dockerfile](Dockerfile) собирает Vue и Express в один образ. [Render](render.yaml) запускает его из `main` вручную, данные хранятся в Neon. [Порядок выпуска](docs/admin-integration.md#выпуск-на-render-free).
+- **Доступность.** После простоя первый запрос может занять больше времени. [Проверить сервер](https://zuma-bank.onrender.com/healthz) или [посмотреть курсы НБРК](https://zuma-bank.onrender.com/api/v1/rates).
